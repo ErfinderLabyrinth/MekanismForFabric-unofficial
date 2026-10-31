@@ -1,5 +1,6 @@
 package mekanism.common.storage.item;
 
+import mekanism.api.AutomationType;
 import mekanism.api.DataHandlerUtils;
 import mekanism.api.NBTConstants;
 import mekanism.api.NBTSerializable;
@@ -92,7 +93,6 @@ public abstract class AbstractItemStorage<T, TANK extends SingleSlotStorage<T> &
         protected AbstractItemStorageView(int index) {
             this.index = index;
         }
-
 
         @Override
         public long extract(T resource, long maxAmount, TransactionContext transaction) {

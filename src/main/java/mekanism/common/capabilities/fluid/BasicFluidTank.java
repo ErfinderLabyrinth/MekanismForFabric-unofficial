@@ -340,13 +340,6 @@ public class BasicFluidTank extends SnapshotParticipant<FluidStack> implements I
         return stored.variant();
     }
 
-
-
-    @Override
-    public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-        return insert(resource, maxAmount, transaction, AutomationType.EXTERNAL);
-    }
-
     public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction, AutomationType automationType) {
         updateSnapshots(transaction);
         if (resource.isBlank() || maxAmount == 0 || !isFluidValid(new FluidStack(resource, maxAmount)) || !canInsert.test(new FluidStack(resource, maxAmount), automationType)) {
@@ -379,15 +372,15 @@ public class BasicFluidTank extends SnapshotParticipant<FluidStack> implements I
     }
 
     @Override
-    public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
+    public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction, AutomationType automationType) {
         updateSnapshots(transaction);
-        if (isEmpty() || !resource.equals(stored.variant()) || maxAmount < 1 || !canExtract.test(stored, null)) {
+        if (isEmpty() || !resource.equals(stored.variant()) || maxAmount < 1 || !canExtract.test(stored, automationType)) {
             //"Fail quick" if we don't can never extract from this tank, have a fluid stored, or the amount being requested is less than one
             return 0;
         }
         //Note: While we technically could just return the stack itself if we are removing all that we have, it would require a lot more checks
         // We also are limiting it by the rate this tank has
-        long size = Math.min(Math.min(getRate(null), getAmount()), maxAmount);
+        long size = Math.min(Math.min(getRate(automationType), getAmount()), maxAmount);
         if (size == 0) {
             return 0;
         }
@@ -410,5 +403,6 @@ public class BasicFluidTank extends SnapshotParticipant<FluidStack> implements I
     @Override
     protected void readSnapshot(FluidStack snapshot) {
         stored = snapshot;
+        onContentsChanged();
     }
 }

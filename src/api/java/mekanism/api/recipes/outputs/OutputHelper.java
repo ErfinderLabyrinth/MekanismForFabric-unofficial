@@ -224,7 +224,7 @@ public class OutputHelper {
             return;
         }
         try(Transaction t=Transaction.openOuter()) {
-            fluidTank.insert(toOutput.variant(), toOutput.amount() * operations, t);
+            fluidTank.insert(toOutput.variant(), toOutput.amount() * operations, t, AutomationType.INTERNAL);
             t.commit();
         }
     }
@@ -284,7 +284,7 @@ public class OutputHelper {
             //Then simulate filling the fluid tank, so we can see how much actually can fit
             long amountUsed;
             try(Transaction t=Transaction.openOuter()) {
-                amountUsed = tank.insert(toOutput.variant(), Integer.MAX_VALUE, t);
+                amountUsed = tank.insert(toOutput.variant(), Integer.MAX_VALUE, t, AutomationType.INTERNAL);
             }
             //Divide the amount we can actually use by the amount one output operation is equal to, capping it at the max we were told about
             int operations = (int)(amountUsed / toOutput.amount());
@@ -304,13 +304,12 @@ public class OutputHelper {
         if (!toOutput.isEmpty()) {
             //Make a copy of the stack we are outputting with its maximum size
             ItemStack output = toOutput.copyWithCount(toOutput.getMaxStackSize());
-            long remainder;
+            long amountUsed;
             try(Transaction t=Transaction.openOuter()) {
-                remainder = slot.insert(ItemVariant.of(output), output.getCount(), t);
+                amountUsed = slot.insert(ItemVariant.of(output), output.getCount(), t, AutomationType.INTERNAL);
             }
-            int amountUsed = output.getCount() - (int)remainder;
             //Divide the amount we can actually use by the amount one output operation is equal to, capping it at the max we were told about
-            int operations = amountUsed / toOutput.getCount();
+            int operations = Math.toIntExact(amountUsed / toOutput.getCount());
             tracker.updateOperations(operations);
             if (operations == 0) {
                 if (amountUsed == 0 && slot.getLimit(slot.getStack()) - slot.getCount() > 0) {

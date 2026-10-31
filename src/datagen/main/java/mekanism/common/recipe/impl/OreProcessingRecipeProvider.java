@@ -238,7 +238,7 @@ class OreProcessingRecipeProvider implements ISubRecipeProvider {
               .build(consumer, Mekanism.rl(basePath + "crystal/from_slurry"));
         // Clean Slurry from Dirty Slurry
         FluidSlurryToSlurryRecipeBuilder.washing(
-              IngredientCreatorAccess.fluid().from(FluidTags.WATER, 5),
+              IngredientCreatorAccess.fluid().from(FluidTags.WATER, 5 * 81),
               IngredientCreatorAccess.slurry().from(slurry.getDirtySlurry(), 1),
               slurry.getCleanSlurry().getStack(1)
         ).build(consumer, Mekanism.rl(basePath + "slurry/clean"));

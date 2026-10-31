@@ -102,7 +102,7 @@ public class TileEntityMechanicalPipe extends TileEntityTransmitter implements I
         return updateTag;
     }
 
-    private Storage<FluidVariant> getFluidTanks(@Nullable Direction side) {
+    public Storage<FluidVariant> getFluidStorage(@Nullable Direction side) {
         MechanicalPipe pipe = getTransmitter();
         if (side != null && (pipe.getConnectionTypeRaw(side) == ConnectionType.NONE) || pipe.isRedstoneActivated()) {
             //If we actually have a side, and our connection type on that side is none, or we are currently activated by redstone,

@@ -51,7 +51,7 @@ public class SyncableFluidStack implements ISyncableData {
         setter.accept(value);
     }
 
-    public void set(int amount) {
+    public void set(long amount) {
         FluidStack fluid = get();
         if (!fluid.isEmpty()) {
             //Double check it is not empty

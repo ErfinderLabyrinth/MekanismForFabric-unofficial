@@ -341,7 +341,7 @@ public class FissionReactorMultiblockData extends MultiblockData implements IVal
                 MekanismUtils.logMismatchedStackSize(fluidCoolantTank.shrinkStack((int) lastBoilRate), lastBoilRate);
                 // extra steam is dumped
                 try(Transaction t = Transaction.openOuter()) {
-                    heatedCoolantTank.insert(MekanismGases.STEAM.get(), lastBoilRate, t);
+                    heatedCoolantTank.insert(MekanismGases.STEAM.get(), lastBoilRate, t, AutomationType.INTERNAL);
                     t.commit();
                 }
                 caseCoolantHeat = lastBoilRate * HeatUtils.getWaterThermalEnthalpy() / HeatUtils.getSteamEnergyEfficiency();
@@ -391,7 +391,7 @@ public class FissionReactorMultiblockData extends MultiblockData implements IVal
             long leftoverWaste = Math.max(0, newWaste - wasteTank.getNeeded());
             GasStack wasteToAdd = MekanismGases.NUCLEAR_WASTE.getStack(newWaste);
             try(Transaction t = Transaction.openOuter()) {
-                wasteTank.insert(wasteToAdd.getType(), wasteToAdd.getAmount(), t);
+                wasteTank.insert(wasteToAdd.getType(), wasteToAdd.getAmount(), t, AutomationType.INTERNAL);
                 t.commit();
             }
             if (leftoverWaste > 0 && IRadiationManager.INSTANCE.isRadiationEnabled()) {

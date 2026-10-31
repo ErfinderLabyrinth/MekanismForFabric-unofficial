@@ -48,7 +48,7 @@ public class GuiElectricPump extends GuiMekanismTile<TileEntityElectricPump, Mek
                     list.add(FluidVariantAttributes.getName(fallBack.variant()));
                 }
             } else {
-                list.add(MekanismLang.GENERIC_STORED_MB.translate(fluidStack, TextUtils.format(fluidStack.amount())));
+                list.add(MekanismLang.GENERIC_STORED_MB.translate(fluidStack, TextUtils.format(fluidStack.amount() / 81)));
             }
             return list;
         }));

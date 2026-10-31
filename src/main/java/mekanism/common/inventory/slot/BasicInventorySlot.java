@@ -36,8 +36,8 @@ import java.util.function.Predicate;
 public class BasicInventorySlot extends SnapshotParticipant<ItemStack> implements IInventorySlot, SingleSlotStorage<ItemVariant> {
 
     //TODO: Should we make some sort of "ITickableSlot" or something that lets us tick a bunch of slots at once instead of having to manually call the relevant methods
-    public static final Predicate<@NotNull ItemStack> alwaysTrue = ConstantPredicates.alwaysTrue();
-    public static final Predicate<@NotNull ItemStack> alwaysFalse = ConstantPredicates.alwaysFalse();
+    public static final TransactionPredicate<@NotNull ItemStack> alwaysTrue = TransactionPredicate.of(ConstantPredicates.alwaysTrue());
+    public static final TransactionPredicate<@NotNull ItemStack> alwaysFalse = TransactionPredicate.of(ConstantPredicates.alwaysFalse());
     public static final BiPredicate<@NotNull ItemStack, @NotNull AutomationType> alwaysTrueBi = ConstantPredicates.alwaysTrueBi();
     public static final BiPredicate<@NotNull ItemStack, @NotNull AutomationType> manualOnly = (stack, automationType) -> automationType == AutomationType.MANUAL;
     public static final BiPredicate<@NotNull ItemStack, @NotNull AutomationType> internalOnly = ConstantPredicates.internalOnly();

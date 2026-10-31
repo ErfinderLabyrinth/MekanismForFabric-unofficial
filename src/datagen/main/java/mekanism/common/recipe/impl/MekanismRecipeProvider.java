@@ -1624,8 +1624,8 @@ public class MekanismRecipeProvider extends BaseRecipeProvider {
         //plutonium pellet
         PressurizedReactionRecipeBuilder.reaction(
               IngredientCreatorAccess.item().from(MekanismTags.Items.DUSTS_FLUORITE),
-              IngredientCreatorAccess.fluid().from(FluidTags.WATER, 1_000),
-              IngredientCreatorAccess.gas().from(MekanismGases.PLUTONIUM, 1_000),
+              IngredientCreatorAccess.fluid().from(FluidTags.WATER, 1_000 * 81),
+              IngredientCreatorAccess.gas().from(MekanismGases.PLUTONIUM, 1_000 * 81),
               100,
               MekanismItems.PLUTONIUM_PELLET.getItemStack(),
               MekanismGases.SPENT_NUCLEAR_WASTE.getStack(1_000)

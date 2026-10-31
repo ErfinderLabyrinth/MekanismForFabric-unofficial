@@ -210,7 +210,7 @@ public class MultiblockCache<T extends MultiblockData> implements IContentsListe
         public static final CacheSubstance<IExtendedFluidTank> FLUID = new CacheSubstance<>(NBTConstants.FLUID_TANKS) {
             @Override
             protected void defaultPrefab(MultiblockCache<?> cache) {
-                cache.fluidTanks.add(BasicFluidTank.create(Integer.MAX_VALUE, cache));
+                cache.fluidTanks.add(BasicFluidTank.create(Long.MAX_VALUE, cache));
             }
 
             @Override

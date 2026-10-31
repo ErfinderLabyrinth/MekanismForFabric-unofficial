@@ -1,5 +1,6 @@
 package mekanism.common.capabilities.fluid;
 
+import mekanism.api.AutomationType;
 import mekanism.api.FluidStack;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.api.fluid.IExtendedFluidTank;
@@ -54,13 +55,13 @@ public class FluidTankWrapper implements IExtendedFluidTank {
 //    }
 
     @Override
-    public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-        return insertCheck.getAsBoolean() ? internal.insert(resource, maxAmount, transaction) : 0;
+    public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction, AutomationType automationType) {
+        return insertCheck.getAsBoolean() ? internal.insert(resource, maxAmount, transaction, automationType) : 0;
     }
 
     @Override
-    public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-        return internal.extract(resource, maxAmount, transaction);
+    public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction, AutomationType automationType) {
+        return internal.extract(resource, maxAmount, transaction, automationType);
     }
 
     @Override

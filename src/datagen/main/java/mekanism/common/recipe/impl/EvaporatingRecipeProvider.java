@@ -17,13 +17,13 @@ class EvaporatingRecipeProvider implements ISubRecipeProvider {
         String basePath = "evaporating/";
         //Brine
         FluidToFluidRecipeBuilder.evaporating(
-              IngredientCreatorAccess.fluid().from(FluidTags.WATER, 10),
-              MekanismFluids.BRINE.getFluidStack(1)
+              IngredientCreatorAccess.fluid().from(FluidTags.WATER, 10 * 81),
+              MekanismFluids.BRINE.getFluidStack(81)
         ).build(consumer, Mekanism.rl(basePath + "brine"));
         //Lithium
         FluidToFluidRecipeBuilder.evaporating(
-              IngredientCreatorAccess.fluid().from(MekanismTags.Fluids.BRINE, 10),
-              MekanismFluids.LITHIUM.getFluidStack(1)
+              IngredientCreatorAccess.fluid().from(MekanismTags.Fluids.BRINE, 10 * 81),
+              MekanismFluids.LITHIUM.getFluidStack(81)
         ).build(consumer, Mekanism.rl(basePath + "lithium"));
     }
 }

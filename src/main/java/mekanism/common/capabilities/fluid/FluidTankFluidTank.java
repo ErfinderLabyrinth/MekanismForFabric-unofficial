@@ -41,14 +41,14 @@ public class FluidTankFluidTank extends BasicFluidTank {
     }
 
     @Override
-    public long insert(FluidVariant resource, long amount, TransactionContext t) {
+    public long insert(FluidVariant resource, long amount, TransactionContext t, AutomationType automationType) {
         long amountInserted = 0;
         FluidStack remainder;
         if (isCreative && isEmpty()) {
             //If a player manually inserts into a creative tank (or internally, via a FluidInventorySlot), that is empty we need to allow setting the type,
             // Note: We check that it is not external insertion because an empty creative tanks acts as a "void" for automation
             try(Transaction t2 = Transaction.openNested(t)) {
-                amountInserted = super.insert(resource, amount, t2);
+                amountInserted = super.insert(resource, amount, t2, automationType);
             }
             if (amount - amountInserted == 0) {
                 //If we are able to insert it then set perform the action of setting it to full
@@ -56,7 +56,7 @@ public class FluidTankFluidTank extends BasicFluidTank {
             }
         } else {
             try(Transaction t2=Transaction.openNested(t)) {
-                amountInserted = super.insert(resource, amount, t2);
+                amountInserted = super.insert(resource, amount, t2, automationType);
                 if (!isCreative) {
                     t2.commit();
                 }
@@ -95,9 +95,9 @@ public class FluidTankFluidTank extends BasicFluidTank {
     }
 
     @Override
-    public long extract(FluidVariant resource, long amount, TransactionContext t) {
+    public long extract(FluidVariant resource, long amount, TransactionContext t, AutomationType automationType) {
         try(Transaction t2=Transaction.openNested(t)) {
-            long result = super.extract(resource, amount, t2);
+            long result = super.extract(resource, amount, t2, automationType);
             if (!isCreative) {
                 t2.commit();
             }

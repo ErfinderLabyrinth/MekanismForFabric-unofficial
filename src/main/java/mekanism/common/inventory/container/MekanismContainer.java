@@ -548,8 +548,6 @@ public abstract class MekanismContainer extends AbstractContainerMenu implements
             syncable.set(value);
         } else if (data instanceof SyncableEnum<?> syncable) {
             syncable.set(value);
-        } else if (data instanceof SyncableFluidStack syncable) {
-            syncable.set(value);
         } else if (data instanceof SyncableItemStack syncable) {
             syncable.set(value);
         }
@@ -558,6 +556,8 @@ public abstract class MekanismContainer extends AbstractContainerMenu implements
     public void handleWindowProperty(short property, long value) {
         ISyncableData data = getTrackedData(property);
         if (data instanceof SyncableLong syncable) {
+            syncable.set(value);
+        } else if (data instanceof SyncableFluidStack syncable) {
             syncable.set(value);
         } else if (data instanceof SyncableChemicalStack<?, ?> syncable) {
             syncable.set(value);

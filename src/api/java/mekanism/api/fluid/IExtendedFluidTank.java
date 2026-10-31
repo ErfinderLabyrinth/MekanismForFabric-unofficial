@@ -4,6 +4,7 @@ import mekanism.api.*;
 import mekanism.api.annotations.NothingNullByDefault;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.nbt.CompoundTag;
 
 @NothingNullByDefault
@@ -274,4 +275,18 @@ public interface IExtendedFluidTank extends SingleSlotStorage<FluidVariant>, ICo
     boolean isFluidValid(FluidStack stack);
 
     FluidStack getFluid();
+
+    @Override
+    default long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
+        return extract(resource, maxAmount, transaction, AutomationType.EXTERNAL);
+    }
+
+    long extract(FluidVariant resource, long maxAmount, TransactionContext transaction, AutomationType automationType);
+
+    @Override
+    default long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
+        return insert(resource, maxAmount, transaction, AutomationType.EXTERNAL);
+    }
+
+    long insert(FluidVariant resource, long maxAmount, TransactionContext transaction, AutomationType automationType);
 }

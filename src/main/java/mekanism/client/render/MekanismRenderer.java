@@ -150,7 +150,7 @@ public class MekanismRenderer {
     }
 
     public static void color(GuiGraphics guiGraphics, int color) {
-        guiGraphics.setColor(getRed(color), getGreen(color), getBlue(color), getAlpha(color));
+        guiGraphics.setColor(getRed(color), getGreen(color), getBlue(color), 1);
     }
 
     public static void color(GuiGraphics guiGraphics, ColorRegistryObject colorRO) {
@@ -199,7 +199,7 @@ public class MekanismRenderer {
     public static int getColorARGB(@NotNull FluidStack fluidStack) {
         FluidRenderHandler handler = FluidRenderHandlerRegistry.INSTANCE.get(fluidStack.getFluid());
         int tintColor = handler != null ? handler.getFluidColor(null, null, fluidStack.getFluid().defaultFluidState()) : 0xFFFFFFFF;
-        return tintColor;
+        return tintColor | 0xFF000000;
     }
 
     public static int getColorARGB(@NotNull FluidStack fluidStack, float fluidScale) {

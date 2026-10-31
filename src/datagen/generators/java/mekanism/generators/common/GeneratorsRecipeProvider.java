@@ -91,7 +91,7 @@ public class GeneratorsRecipeProvider extends BaseRecipeProvider {
               IngredientCreatorAccess.fluid().from(fluidInput, 1),
               IngredientCreatorAccess.gas().from(gasInput, 1),
               gas.getStack(1),
-              fluidOutput.getFluidStack(1)
+              fluidOutput.getFluidStack(81)
         ).build(consumer, MekanismGenerators.rl(basePath + gas.getName()));
     }
 

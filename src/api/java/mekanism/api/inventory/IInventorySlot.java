@@ -102,7 +102,7 @@ public interface IInventorySlot extends NBTSerializable<CompoundTag>, IContentsL
             }
             return toAdd;
         }
-        //If we didn't accept this item, then just return the given stack
+        //If we didn't accept this item, then just return 0
         return 0;
     }
 

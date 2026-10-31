@@ -95,60 +95,6 @@ public abstract class BasicChemicalTank<CHEMICAL extends Chemical<CHEMICAL>, STA
         onContentsChanged();
     }
 
-    @Deprecated(forRemoval = true)
-    public STACK insert(@NotNull STACK stack, Action action, AutomationType automationType) {
-        if (stack.isEmpty() || !isValid(stack) || !canInsert.test(stack.getType(), automationType)) {
-            //"Fail quick" if the given stack is empty, or we can never insert the chemical or currently are unable to insert it
-            return stack;
-        }
-        long needed = Math.min(getRate(automationType), getNeeded());
-        if (needed <= 0) {
-            //Fail if we are a full tank or our rate is zero
-            return stack;
-        }
-        boolean sameType = false;
-        if (isEmpty() || (sameType = isTypeEqual(stack))) {
-            long toAdd = Math.min(stack.getAmount(), needed);
-            if (action.execute()) {
-                //If we want to actually insert the chemical, then update the current chemical
-                if (sameType) {
-                    //We can just grow our stack by the amount we want to increase it
-                    stored.grow(toAdd);
-                    onContentsChanged();
-                } else {
-                    //If we are not the same type then we have to copy the stack and set it
-                    // Just set it unchecked as we have already validated it
-                    // Note: this also will mark that the contents changed
-                    setStackUnchecked(createStack(stack, toAdd));
-                }
-            }
-            return createStack(stack, stack.getAmount() - toAdd);
-        }
-        //If we didn't accept this chemical, then just return the given stack
-        return stack;
-    }
-
-    @Deprecated(forRemoval = true)
-    public STACK extract(long amount, Action action, AutomationType automationType) {
-        if (isEmpty() || amount < 1 || !canExtract.test(stored.getType(), automationType)) {
-            //"Fail quick" if we don't can never extract from this tank, have a chemical stored, or the amount being requested is less than one
-            return getEmptyStack();
-        }
-        //Note: While we technically could just return the stack itself if we are removing all that we have, it would require a lot more checks
-        // We also are limiting it by the rate this tank has
-        long size = Math.min(Math.min(getRate(automationType), getStored()), amount);
-        if (size == 0) {
-            return getEmptyStack();
-        }
-        STACK ret = createStack(stored, size);
-        if (!ret.isEmpty() && action.execute()) {
-            //If shrink gets the size to zero it will update the empty state so that isEmpty() returns true.
-            stored.shrink(ret.getAmount());
-            onContentsChanged();
-        }
-        return ret;
-    }
-
     @Override
     public boolean isValid(STACK stack) {
         return getAttributeValidator().process(stack) && validator.test(stack.getType());
@@ -405,5 +351,6 @@ public abstract class BasicChemicalTank<CHEMICAL extends Chemical<CHEMICAL>, STA
     @Override
     protected void readSnapshot(STACK snapshot) {
         this.stored = snapshot;
+        onContentsChanged();
     }
 }

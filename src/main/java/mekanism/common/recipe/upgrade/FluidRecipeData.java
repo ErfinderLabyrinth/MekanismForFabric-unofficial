@@ -31,7 +31,7 @@ public class FluidRecipeData implements RecipeUpgradeData<FluidRecipeData> {
         int count = DataHandlerUtils.getMaxId(tanks, NBTConstants.TANK);
         fluidTanks = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            fluidTanks.add(BasicFluidTank.create(Integer.MAX_VALUE, null));
+            fluidTanks.add(BasicFluidTank.create(Long.MAX_VALUE, null));
         }
         DataHandlerUtils.readContainers(fluidTanks, tanks);
     }

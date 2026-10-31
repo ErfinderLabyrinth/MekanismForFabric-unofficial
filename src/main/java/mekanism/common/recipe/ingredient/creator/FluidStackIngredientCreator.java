@@ -263,7 +263,7 @@ public class FluidStackIngredientCreator implements IFluidStackIngredientCreator
 
         @Override
         public boolean testType(FluidStack fluidStack) {
-            return tag != null && tag.contains(BuiltInRegistries.FLUID.createIntrusiveHolder(Objects.requireNonNull(fluidStack).getFluid()));
+            return tag.contains(BuiltInRegistries.FLUID.wrapAsHolder(Objects.requireNonNull(fluidStack).getFluid()));
         }
 
         @Override

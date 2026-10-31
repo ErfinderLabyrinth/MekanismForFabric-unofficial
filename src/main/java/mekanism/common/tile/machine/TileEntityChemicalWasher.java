@@ -51,6 +51,7 @@ import mekanism.common.tile.component.TileComponentConfig;
 import mekanism.common.tile.component.TileComponentEjector;
 import mekanism.common.tile.prefab.TileEntityRecipeMachine;
 import mekanism.common.util.MekanismUtils;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
@@ -71,7 +72,7 @@ public class TileEntityChemicalWasher extends TileEntityRecipeMachine<FluidSlurr
           RecipeError.INPUT_DOESNT_PRODUCE_OUTPUT
     );
     private static final long MAX_SLURRY = 10_000;
-    private static final int MAX_FLUID = 10_000;
+    private static final long MAX_FLUID = 10 * FluidConstants.BUCKET;
 
     @WrappingComputerMethod(wrapper = ComputerFluidTankWrapper.class, methodNames = {"getFluid", "getFluidCapacity", "getFluidNeeded", "getFluidFilledPercentage"}, docPlaceholder = "fluid tank")
     public BasicFluidTank fluidTank;

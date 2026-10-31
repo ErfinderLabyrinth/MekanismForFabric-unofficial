@@ -1,5 +1,6 @@
 package mekanism.common.storage.item;
 
+import mekanism.api.AutomationType;
 import mekanism.api.FluidStack;
 import mekanism.api.NBTConstants;
 import mekanism.api.fluid.IExtendedFluidTank;
@@ -82,7 +83,7 @@ public class FluidItemStorage extends AbstractItemStorage<FluidVariant, IExtende
         }
 
         @Override
-        public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
+        public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction, AutomationType automationType) {
             List<IExtendedFluidTank> tanks = tankCreator.get();
             ItemDataUtils.readContainers(context.getItemVariant().toStack((int)context.getAmount()), getNBTPath(), tanks);
 
@@ -96,6 +97,11 @@ public class FluidItemStorage extends AbstractItemStorage<FluidVariant, IExtende
                 return amountInserted;
             }
             return 0;
+        }
+
+        @Override
+        public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction, AutomationType automationType) {
+            return extract(resource, maxAmount, transaction);
         }
     }
 }

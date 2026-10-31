@@ -42,10 +42,10 @@ class RotaryRecipeProvider implements ISubRecipeProvider {
 
     private void addRotaryCondensentratorRecipe(Consumer<FinishedRecipe> consumer, String basePath, IGasProvider gas, IFluidProvider fluidOutput, TagKey<Fluid> fluidInput) {
         RotaryRecipeBuilder.rotary(
-              IngredientCreatorAccess.fluid().from(fluidInput, 1),
+              IngredientCreatorAccess.fluid().from(fluidInput, 81),
               IngredientCreatorAccess.gas().from(gas, 1),
               gas.getStack(1),
-              fluidOutput.getFluidStack(1)
+              fluidOutput.getFluidStack(81)
         ).build(consumer, Mekanism.rl(basePath + gas.getName()));
     }
 }

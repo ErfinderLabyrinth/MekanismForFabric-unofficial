@@ -17,13 +17,13 @@ class SeparatingRecipeProvider implements ISubRecipeProvider {
         String basePath = "separator/";
         //Brine
         ElectrolysisRecipeBuilder.separating(
-              IngredientCreatorAccess.fluid().from(MekanismTags.Fluids.BRINE, 10),
+              IngredientCreatorAccess.fluid().from(MekanismTags.Fluids.BRINE, 10 * 81),
               MekanismGases.SODIUM.getStack(1),
               MekanismGases.CHLORINE.getStack(1)
         ).build(consumer, Mekanism.rl(basePath + "brine"));
         //Water
         ElectrolysisRecipeBuilder.separating(
-              IngredientCreatorAccess.fluid().from(FluidTags.WATER, 2),
+              IngredientCreatorAccess.fluid().from(FluidTags.WATER, 2 * 81),
               MekanismGases.HYDROGEN.getStack(2),
               MekanismGases.OXYGEN.getStack(1)
         ).build(consumer, Mekanism.rl(basePath + "water"));

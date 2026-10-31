@@ -1,5 +1,6 @@
 package mekanism.common.util;
 
+import mekanism.api.AutomationType;
 import mekanism.api.FluidStack;
 import mekanism.api.NBTConstants;
 import mekanism.api.fluid.IExtendedFluidTank;
@@ -100,11 +101,12 @@ public final class FluidUtils {
         if (!tank.isEmpty() && maxOutput > 0) {
             long simulatedExtract;
             try(Transaction t = Transaction.openOuter()) {
-                simulatedExtract = tank.extract(tank.getResource(), maxOutput, t);
+                simulatedExtract = tank.extract(tank.getResource(), maxOutput, t, AutomationType.INTERNAL);
             }
             long extractingAmount = emit(outputSides, new FluidStack(tank.getResource(), simulatedExtract), from);
             try(Transaction t=Transaction.openOuter()) {
-                tank.extract(tank.getResource(), extractingAmount, t);
+                tank.extract(tank.getResource(), extractingAmount, t, AutomationType.INTERNAL);
+                t.commit();
             }
         }
     }

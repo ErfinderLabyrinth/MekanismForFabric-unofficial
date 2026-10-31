@@ -84,20 +84,6 @@ public class ClientRegistrationUtil {
         }
         return -1;
     };
-    private static final ItemColor BUCKET_ITEM_COLOR = (ItemStack itemStack, int tintIndex) -> {
-        if (tintIndex < 1) {
-            return -1;
-        }
-        if (itemStack.getItem() instanceof BucketItem bucket) {
-            Fluid fluid = bucket.content;
-            for (FluidRegistryObject<?, ?, ?, ?> registeredFluid : MekanismFluids.FLUIDS.getAllFluids()) {
-                if (registeredFluid.getFluid() == fluid || registeredFluid.getFlowingFluid() == fluid) {
-                    return registeredFluid.getRenderProperties().getColor();
-                }
-            }
-        }
-        return 0xFFFFFFFF;
-    };
 
     private ClientRegistrationUtil() {
     }
@@ -195,7 +181,22 @@ public class ClientRegistrationUtil {
 
     public static void registerBucketColorHandler(FluidDeferredRegister register) {
         for (FluidRegistryObject<?, ?, ?, ?> fluidRO : register.getAllFluids()) {
-            ColorProviderRegistry.ITEM.register(BUCKET_ITEM_COLOR, fluidRO.getBucket());
+            ItemColor bucketItemColor = (ItemStack itemStack, int tintIndex) -> {
+                if (tintIndex < 1) {
+                    return -1;
+                }
+                if (itemStack.getItem() instanceof BucketItem bucket) {
+                    Fluid fluid = bucket.content;
+                    for (FluidRegistryObject<?, ?, ?, ?> registeredFluid : register.getAllFluids()) {
+                        if (registeredFluid.getFluid() == fluid || registeredFluid.getFlowingFluid() == fluid) {
+                            return registeredFluid.getRenderProperties().getColor();
+                        }
+                    }
+                }
+                return 0xFFFFFFFF;
+            };
+
+            ColorProviderRegistry.ITEM.register(bucketItemColor, fluidRO.getBucket());
         }
     }
 

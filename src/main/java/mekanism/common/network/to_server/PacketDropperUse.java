@@ -30,6 +30,7 @@ import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -38,6 +39,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.Iterator;
 import java.util.List;
 
 public class PacketDropperUse implements IMekanismPacket {
@@ -153,20 +155,18 @@ public class PacketDropperUse implements IMekanismPacket {
             //Optional<IChemicalHandler<CHEMICAL, STACK>> cap = stack.getItem() instanceof IChemicalHandler<?,?> ? Optional.of((IChemicalHandler<CHEMICAL, STACK>) stack.getItem()) : Optional.empty();
             Storage<CHEMICAL> handler = containerItemContext.find(lookup);
             if (handler != null) {
-                if (handler instanceof IMekanismChemicalHandler<?, ?, ?> chemicalHandler) {
-                    IChemicalTank<CHEMICAL, STACK> itemTank = (IChemicalTank<CHEMICAL, STACK>) chemicalHandler.getTanks().get(0);
-                    //It is a chemical tank
-                    if (itemTank != null) {
-                        //Validate something didn't go terribly wrong, and we actually do have the tank we expect to have
-                        if (action == DropperAction.FILL_DROPPER) {
-                            //Insert chemical into dropper
-                            transferBetweenTanks(tank, itemTank, player);
-                            MekanismCriteriaTriggers.USE_GAUGE_DROPPER.trigger(player, UseDropperAction.FILL);
-                        } else if (action == DropperAction.DRAIN_DROPPER) {
-                            //Extract chemical from dropper
-                            transferBetweenTanks(itemTank, tank, player);
-                            MekanismCriteriaTriggers.USE_GAUGE_DROPPER.trigger(player, UseDropperAction.DRAIN);
-                        }
+                Iterator<StorageView<CHEMICAL>> iterator = handler.iterator();
+                if (iterator.hasNext()) {
+                    StorageView<CHEMICAL> itemTankView = iterator.next();
+                    //Validate something didn't go terribly wrong, and we actually do have the tank we expect to have
+                    if (action == DropperAction.FILL_DROPPER) {
+                        //Insert chemical into dropper
+                        transferBetweenTanks(tank, handler, player);
+                        MekanismCriteriaTriggers.USE_GAUGE_DROPPER.trigger(player, UseDropperAction.FILL);
+                    } else if (action == DropperAction.DRAIN_DROPPER) {
+                        //Extract chemical from dropper
+                        transferBetweenTanks(itemTankView, tank, player);
+                        MekanismCriteriaTriggers.USE_GAUGE_DROPPER.trigger(player, UseDropperAction.DRAIN);
                     }
                 }
             }
@@ -197,10 +197,10 @@ public class PacketDropperUse implements IMekanismPacket {
         }
     }
 
-    private static <CHEMICAL extends Chemical<CHEMICAL>, STACK extends ChemicalStack<CHEMICAL>> void transferBetweenTanks(IChemicalTank<CHEMICAL, STACK> drainTank,
-          IChemicalTank<CHEMICAL, STACK> fillTank, Player player) {
-        if (!drainTank.isEmpty() && fillTank.getNeeded() > 0) {
-            STACK chemicalInDrainTank = drainTank.getStack();
+    private static <CHEMICAL extends Chemical<CHEMICAL>, STACK extends ChemicalStack<CHEMICAL>> void transferBetweenTanks(StorageView<CHEMICAL> drainTank,
+                                                                                                                          Storage<CHEMICAL> fillTank, Player player) {
+        if (!drainTank.isResourceBlank() && drainTank.getAmount() != 0) {
+            STACK chemicalInDrainTank = (STACK) drainTank.getResource().getStack(drainTank.getAmount());
             long inserted;
             try(Transaction t=Transaction.openOuter()) {
                 inserted = fillTank.insert(chemicalInDrainTank.getType(), chemicalInDrainTank.getAmount(), t);

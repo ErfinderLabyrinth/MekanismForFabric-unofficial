@@ -6,6 +6,7 @@ import mekanism.api.NBTConstants;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.api.fluid.IExtendedFluidTank;
 import mekanism.common.inventory.container.slot.ContainerSlotType;
+import mekanism.common.storage.util.TransactionPredicate;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
@@ -35,8 +36,8 @@ public class FluidInventorySlot extends BasicInventorySlot implements IFluidHand
         return new FluidInventorySlot(fluidTank, alwaysFalse, getInputPredicate(fluidTank), stack -> ContainerItemContext.withConstant(stack).find(FluidStorage.ITEM) != null, listener, x, y);
     }
 
-    protected static Predicate<ItemStack> getInputPredicate(IExtendedFluidTank fluidTank) {
-        return stack -> {
+    protected static TransactionPredicate.WithTransaction<ItemStack> getInputPredicate(IExtendedFluidTank fluidTank) {
+        return (stack, t2) -> {
             //If we have more than one item in the input, check if we can fill a single item of it
             // The fluid handler for buckets returns false about being able to accept fluids if they are stacked
             // though we have special handling to only move one item at a time anyway
@@ -50,7 +51,7 @@ public class FluidInventorySlot extends BasicInventorySlot implements IFluidHand
                     if (view.getAmount() == 0) {
                         hasEmpty = true;
                     } else {
-                        try(Transaction t = Transaction.openNested(Transaction.getCurrentUnsafe())) { //TODO replace with better method (currantly unsave)
+                        try(Transaction t = Transaction.openNested(t2)) {
                             if (fluidTank.insert(view.getResource(), view.getAmount(), t) > 0) {
                                 //True if the items contents are valid, and we can fill the tank with any of our contents
                                 return true;
@@ -64,7 +65,7 @@ public class FluidInventorySlot extends BasicInventorySlot implements IFluidHand
                     return hasEmpty;
                 }
 
-                try(Transaction t = Transaction.openNested(Transaction.getCurrentUnsafe())) { //TODO replace with better method (currantly unsave)
+                try(Transaction t = Transaction.openNested(t2)) {
                     return storage.insert(fluidTank.getFluid().variant(), fluidTank.getAmount(), t) > 0;
                 }
             }
@@ -78,7 +79,7 @@ public class FluidInventorySlot extends BasicInventorySlot implements IFluidHand
     public static FluidInventorySlot rotary(IExtendedFluidTank fluidTank, BooleanSupplier modeSupplier, @Nullable IContentsListener listener, int x, int y) {
         Objects.requireNonNull(fluidTank, "Fluid tank cannot be null");
         Objects.requireNonNull(modeSupplier, "Mode supplier cannot be null");
-        return new FluidInventorySlot(fluidTank, alwaysFalse, stack -> {
+        return new FluidInventorySlot(fluidTank, alwaysFalse, TransactionPredicate.withTransaction((stack, t2) -> {
             Storage<FluidVariant> storage = ContainerItemContext.withConstant(stack).find(FluidStorage.ITEM);
             if (storage != null) {
                 boolean mode = modeSupplier.getAsBoolean();
@@ -87,7 +88,7 @@ public class FluidInventorySlot extends BasicInventorySlot implements IFluidHand
                 for (StorageView<FluidVariant> view:storage) {
                     FluidStack fluidInTank = new FluidStack(view.getResource(), view.getAmount());
                     if (!fluidInTank.isEmpty()) {
-                        try(Transaction t=Transaction.openOuter()) {
+                        try(Transaction t=Transaction.openNested(t2)) {
                             if (fluidTank.insert(view.getResource(), view.getAmount(), t) > 0) {
                                 //True if we are the input tank and the items contents are valid and can fill the tank with any of our contents
                                 return mode;
@@ -100,7 +101,7 @@ public class FluidInventorySlot extends BasicInventorySlot implements IFluidHand
                 return allEmpty && !mode;
             }
             return false;
-        }, stack -> {
+        }), stack -> {
             Storage<FluidVariant> storage = ContainerItemContext.withConstant(stack).find(FluidStorage.ITEM);
             if (storage != null) {
                 if (modeSupplier.getAsBoolean()) {
@@ -127,12 +128,12 @@ public class FluidInventorySlot extends BasicInventorySlot implements IFluidHand
      */
     public static FluidInventorySlot fill(IExtendedFluidTank fluidTank, @Nullable IContentsListener listener, int x, int y) {
         Objects.requireNonNull(fluidTank, "Fluid tank cannot be null");
-        return new FluidInventorySlot(fluidTank, alwaysFalse, stack -> {
+        return new FluidInventorySlot(fluidTank, alwaysFalse, TransactionPredicate.withTransaction((stack, t2) -> {
             Storage<FluidVariant> storage = ContainerItemContext.withConstant(stack).find(FluidStorage.ITEM);
             if (storage != null) {
                 for (StorageView<FluidVariant> view:storage) {
                     FluidStack fluidInTank = new FluidStack(view.getResource(), view.getAmount());
-                    try(Transaction t=Transaction.openOuter()) {
+                    try(Transaction t=Transaction.openNested(t2)) {
                         if (!fluidInTank.isEmpty() && fluidTank.insert(fluidInTank.variant(), fluidInTank.amount(), t) > 0) {
                             //True if we can fill the tank with any of our contents
                             // Note: We need to recheck the fact the fluid is not empty and that it is valid,
@@ -143,7 +144,7 @@ public class FluidInventorySlot extends BasicInventorySlot implements IFluidHand
                 }
             }
             return false;
-        }, stack -> {
+        }), stack -> {
             //Allow for any fluid containers, but we have a more restrictive canInsert so that we don't insert all items
             //TODO: Check the other ones to see if we need something like this for them
             return ContainerItemContext.withConstant(stack).find(FluidStorage.ITEM) != null;
@@ -157,7 +158,7 @@ public class FluidInventorySlot extends BasicInventorySlot implements IFluidHand
      */
     public static FluidInventorySlot drain(IExtendedFluidTank fluidTank, @Nullable IContentsListener listener, int x, int y) {
         Objects.requireNonNull(fluidTank, "Fluid handler cannot be null");
-        return new FluidInventorySlot(fluidTank, alwaysFalse, stack -> {
+        return new FluidInventorySlot(fluidTank, alwaysFalse, TransactionPredicate.withTransaction((stack, t2) -> {
             //If we have more than one item in the input, check if we can fill a single item of it
             // The fluid handler for buckets returns false about being able to accept fluids if they are stacked
             // though we have special handling to only move one item at a time anyway
@@ -168,12 +169,12 @@ public class FluidInventorySlot extends BasicInventorySlot implements IFluidHand
                     return true;
                 }
                 //True if the tanks contents are valid, and we can fill the item with any of the contents
-                try (Transaction t = Transaction.openOuter()) {
+                try (Transaction t = Transaction.openNested(t2)) {
                     return storage.insert(fluidInTank.variant(), fluidTank.getAmount(), t) > 0;
                 }
             }
             return false;
-        }, stack -> isNonFullFluidContainer(ContainerItemContext.withConstant(stack).find(FluidStorage.ITEM)), listener, x, y);
+        }), stack -> isNonFullFluidContainer(ContainerItemContext.withConstant(stack).find(FluidStorage.ITEM)), listener, x, y);
     }
 
     //TODO: Should we make this also have the fluid type have to match a desired type???
@@ -193,8 +194,8 @@ public class FluidInventorySlot extends BasicInventorySlot implements IFluidHand
     private boolean isDraining;
     private boolean isFilling;
 
-    protected FluidInventorySlot(IExtendedFluidTank fluidTank, Predicate<@NotNull ItemStack> canExtract, Predicate<@NotNull ItemStack> canInsert,
-          Predicate<@NotNull ItemStack> validator, @Nullable IContentsListener listener, int x, int y) {
+    protected FluidInventorySlot(IExtendedFluidTank fluidTank, TransactionPredicate<@NotNull ItemStack> canExtract, TransactionPredicate<@NotNull ItemStack> canInsert,
+                                 TransactionPredicate<@NotNull ItemStack> validator, @Nullable IContentsListener listener, int x, int y) {
         super(canExtract, canInsert, validator, listener, x, y);
         setSlotType(ContainerSlotType.EXTRA);
         this.fluidTank = fluidTank;
