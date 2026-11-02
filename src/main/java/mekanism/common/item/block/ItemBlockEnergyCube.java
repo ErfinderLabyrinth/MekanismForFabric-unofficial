@@ -2,6 +2,7 @@ package mekanism.common.item.block;
 
 import mekanism.api.NBTConstants;
 import mekanism.api.RelativeSide;
+import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.text.EnumColor;
 import mekanism.common.MekanismLang;
 import mekanism.common.block.BlockEnergyCube;
@@ -27,7 +28,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
 
@@ -113,7 +113,7 @@ public class ItemBlockEnergyCube extends ItemBlockTooltip<BlockEnergyCube> imple
 //    }
 
     @Override
-    public EnergyStorage getEnergyStorage(ContainerItemContext context) {
-        return new EnergyItemStorage(context, () -> RateLimitEnergyHandler.create(getTier()));
+    public IStrictEnergyHandler getEnergyStorage(ContainerItemContext context) {
+        return new EnergyItemStorage(context, () -> List.of(RateLimitEnergyHandler.create(getTier())));
     }
 }

@@ -1,10 +1,8 @@
 package mekanism.common.tile.machine;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import mekanism.api.IConfigCardAccess;
-import mekanism.api.IContentsListener;
-import mekanism.api.NBTConstants;
-import mekanism.api.RelativeSide;
+import mekanism.api.*;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.capabilities.energy.FixedUsageEnergyContainer;
 import mekanism.common.capabilities.holder.energy.EnergyContainerHelper;
 import mekanism.common.capabilities.holder.energy.IEnergyContainerHolder;
@@ -46,8 +44,7 @@ public class TileEntityDimensionalStabilizer extends TileEntityMekanism implemen
     public static final int MAX_LOAD_DIAMETER = 2 * MAX_LOAD_RADIUS + 1;
     private static final String COMPUTER_RANGE_STR = "Range: [-"+MAX_LOAD_RADIUS+", "+MAX_LOAD_RADIUS+"]";
     private static final String COMPUTER_RANGE_RAD = "Range: [1, "+MAX_LOAD_RADIUS+"]";
-    private static final BiFunction<Long, TileEntityDimensionalStabilizer, Long> BASE_ENERGY_CALCULATOR = (base, tile) -> base * tile.chunksLoaded;
-
+    private static final BiFunction<FloatingLong, TileEntityDimensionalStabilizer, FloatingLong> BASE_ENERGY_CALCULATOR = (base, tile) -> base.multiply(tile.chunksLoaded);
     private final ChunkLoader chunkLoaderComponent;
     private final boolean[][] loadingChunks;
     @SyntheticComputerMethod(getter = "getChunksLoaded", getterDescription = "Get the number of chunks being loaded.")
@@ -89,9 +86,9 @@ public class TileEntityDimensionalStabilizer extends TileEntityMekanism implemen
         energySlot.fillContainerOrConvert();
         //Only attempt to use power if chunk loading isn't disabled in the config
         if (MekanismConfig.COMMON.general.allowChunkloading && MekanismUtils.canFunction(this)) {
-            long energyPerTick = energyContainer.getEnergyPerTick();
+            FloatingLong energyPerTick = energyContainer.getEnergyPerTick();
             try(Transaction t=Transaction.openOuter()) {
-                if (energyContainer.extract(energyPerTick, t) == energyPerTick) {
+                if (energyContainer.extract(energyPerTick, t, AutomationType.INTERNAL).equals(energyPerTick)) {
                     t.commit();
                     setActive(true);
                 } else {

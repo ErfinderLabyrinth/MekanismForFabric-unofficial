@@ -58,7 +58,7 @@ public class TurbineMultiblockData extends MultiblockData {
     public IEnergyContainer energyContainer;
     @SyntheticComputerMethod(getter = "getDumpingMode")
     public GasMode dumpMode = GasMode.IDLE;
-    private long energyCapacity = 0;
+    private FloatingLong energyCapacity = FloatingLong.ZERO;
 
     @SyntheticComputerMethod(getter = "getBlades")
     public int blades;
@@ -116,23 +116,23 @@ public class TurbineMultiblockData extends MultiblockData {
         long stored = gasTank.getStored();
         double flowRate = 0;
 
-        long energyNeeded = energyContainer.getNeeded();
-        if (stored > 0 && energyNeeded != 0) {
-            double energyMultiplier = (MekanismConfig.COMMON.general.maxEnergyPerSteam / TurbineValidator.MAX_BLADES)
-                  * Math.min(blades, coils * MekanismGeneratorsConfig.generators.turbineBladesPerCoil);
-            if (energyMultiplier == 0) {
+        FloatingLong energyNeeded = energyContainer.getNeeded();
+        if (stored > 0 && !energyNeeded.isZero()) {
+            FloatingLong energyMultiplier = MekanismConfig.COMMON.general.maxEnergyPerSteam.divide(TurbineValidator.MAX_BLADES)
+                    .multiply(Math.min(blades, coils * MekanismGeneratorsConfig.generators.turbineBladesPerCoil));
+            if (energyMultiplier.isZero()) {
                 clientFlow = 0;
             } else {
                 double rate = lowerVolume * (getDispersers() * MekanismGeneratorsConfig.generators.turbineDisperserGasFlow);
                 rate = Math.min(rate, vents * MekanismGeneratorsConfig.generators.turbineVentGasFlow);
                 double proportion = stored / (double) getSteamCapacity();
                 double origRate = rate;
-                rate = Math.min(Math.min(stored, rate), energyNeeded / energyMultiplier) * proportion;
+                rate = Math.min(Math.min(stored, rate), energyNeeded.divide(energyMultiplier).doubleValue()) * proportion;
                 clientFlow = MathUtils.clampToLong(rate);
                 if (clientFlow > 0) {
                     flowRate = rate / origRate;
                     try(Transaction t = Transaction.openOuter()) {
-                        energyContainer.insert((long) (energyMultiplier * rate), t);
+                        energyContainer.insert(energyMultiplier.multiply(rate), t, AutomationType.INTERNAL);
                         t.commit();
                     }
                     gasTank.shrinkStack(clientFlow);
@@ -212,7 +212,7 @@ public class TurbineMultiblockData extends MultiblockData {
     }
 
     @NotNull
-    public long getEnergyCapacity() {
+    public FloatingLong getEnergyCapacity() {
         return energyCapacity;
     }
 
@@ -220,7 +220,7 @@ public class TurbineMultiblockData extends MultiblockData {
     public void setVolume(int volume) {
         if (getVolume() != volume) {
             super.setVolume(volume);
-            energyCapacity = MekanismGeneratorsConfig.generators.turbineEnergyCapacityPerVolume * volume;
+            energyCapacity = MekanismGeneratorsConfig.generators.turbineEnergyCapacityPerVolume.multiply(volume).copyAsConst();
         }
     }
 
@@ -230,19 +230,19 @@ public class TurbineMultiblockData extends MultiblockData {
     }
 
     @ComputerMethod
-    public long getProductionRate() {
-        double energyMultiplier = (MekanismConfig.COMMON.general.maxEnergyPerSteam / TurbineValidator.MAX_BLADES)
-               * Math.min(blades, coils * MekanismGeneratorsConfig.generators.turbineBladesPerCoil);
-        return (long) (energyMultiplier * clientFlow);
+    public FloatingLong getProductionRate() {
+        FloatingLong energyMultiplier = MekanismConfig.COMMON.general.maxEnergyPerSteam.divide(TurbineValidator.MAX_BLADES)
+                .multiply(Math.min(blades, coils * MekanismGeneratorsConfig.generators.turbineBladesPerCoil));
+        return energyMultiplier.multiply(clientFlow);
     }
 
     @ComputerMethod
-    public long getMaxProduction() {
-        double energyMultiplier = (MekanismConfig.COMMON.general.maxEnergyPerSteam / TurbineValidator.MAX_BLADES)
-              * Math.min(blades, coils * MekanismGeneratorsConfig.generators.turbineBladesPerCoil);
+    public FloatingLong getMaxProduction() {
+        FloatingLong energyMultiplier = MekanismConfig.COMMON.general.maxEnergyPerSteam.divide(TurbineValidator.MAX_BLADES)
+                .multiply(Math.min(blades, coils * MekanismGeneratorsConfig.generators.turbineBladesPerCoil));
         double rate = lowerVolume * (getDispersers() * MekanismGeneratorsConfig.generators.turbineDisperserGasFlow);
         rate = Math.min(rate, vents * MekanismGeneratorsConfig.generators.turbineVentGasFlow);
-        return (long) (energyMultiplier * rate);
+        return energyMultiplier.multiply(rate);
     }
 
     @ComputerMethod
@@ -284,7 +284,7 @@ public class TurbineMultiblockData extends MultiblockData {
     public void addSyncables(Consumer<ISyncableData> acceptor, String tag) {
         acceptor.accept(SyncableGasStack.create(gasTank));
         acceptor.accept(SyncableFluidStack.create(ventTank));
-        acceptor.accept(SyncableLong.create(energyContainer::getEnergy, energyContainer::setEnergy));
+        acceptor.accept(SyncableFloatingLong.create(energyContainer::getEnergy, energyContainer::setEnergy));
         acceptor.accept(SyncableEnum.create(ordinal -> GasMode.values()[ordinal], GasMode.IDLE, () -> dumpMode, newValue -> dumpMode = newValue));
         acceptor.accept(SyncableInt.create(() -> blades, newValue -> blades = newValue));
         acceptor.accept(SyncableInt.create(() -> vents, newValue -> vents = newValue));

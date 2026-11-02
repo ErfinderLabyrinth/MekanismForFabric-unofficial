@@ -7,10 +7,13 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap;
+import mekanism.api.AutomationType;
 import mekanism.api.NBTConstants;
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.event.MekanismTeleportEvent;
 import mekanism.api.gear.ICustomModule;
 import mekanism.api.gear.IModule;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.radial.RadialData;
 import mekanism.api.radial.mode.IRadialMode;
 import mekanism.api.radial.mode.NestedRadialMode;
@@ -67,7 +70,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -121,14 +123,14 @@ public class ItemMekaTool extends ItemEnergized implements IModuleContainerItem,
 //    }
 
     public boolean hasEnergyForDigAction(ItemStack stack) {
-        EnergyStorage energyContainer = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
+        IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, 0);
         if (energyContainer != null) {
             //Note: We use a hardness of zero here as that will get the minimum potential destroy energy required
             // as that is the best guess we can currently give whether the corresponding dig action is supported
-            long energyRequired = getDestroyEnergy(stack, 0, isModuleEnabled(stack, MekanismModules.SILK_TOUCH_UNIT));
-            long energyAvailable = energyContainer.getAmount();
+            FloatingLong energyRequired = getDestroyEnergy(stack, 0, isModuleEnabled(stack, MekanismModules.SILK_TOUCH_UNIT));
+            FloatingLong energyAvailable = energyContainer.getEnergy();
             //If we don't have enough energy to break at full speed check if the reduced speed could actually mine
-            return energyRequired <= energyAvailable || (energyAvailable /energyRequired) != 0;
+            return energyRequired.smallerOrEqual(energyAvailable) || !energyAvailable.divide(energyRequired).isZero();
         }
         return false;
     }
@@ -195,19 +197,19 @@ public class ItemMekaTool extends ItemEnergized implements IModuleContainerItem,
 
     @Override
     public float getDestroySpeed(@NotNull ItemStack stack, @NotNull BlockState state) {
-        EnergyStorage energyContainer = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
+        IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, 0);
         if (energyContainer == null) {
             return 0;
         }
         //Use raw hardness to get the best guess of if it is zero or not
-        long energyRequired = getDestroyEnergy(stack, state.destroySpeed, isModuleEnabled(stack, MekanismModules.SILK_TOUCH_UNIT));
-        long energyAvailable;
+        FloatingLong energyRequired = getDestroyEnergy(stack, state.destroySpeed, isModuleEnabled(stack, MekanismModules.SILK_TOUCH_UNIT));
+        FloatingLong energyAvailable;
         try(Transaction t=Transaction.openOuter()) {
-            energyAvailable = energyContainer.extract(energyRequired, t);
+            energyAvailable = energyContainer.extract(energyRequired, t, AutomationType.MANUAL);
         }
-        if (energyAvailable < energyRequired) {
+        if (energyAvailable.smallerThan(energyRequired)) {
             //If we can't extract all the energy we need to break it go at base speed reduced by how much we actually have available
-            return (float) (MekanismConfig.COMMON.gear.mekaToolBaseEfficiency * (double)energyAvailable / energyRequired);
+            return MekanismConfig.COMMON.gear.mekaToolBaseEfficiency * energyAvailable.divide(energyRequired).floatValue();
         }
         IModule<ModuleExcavationEscalationUnit> module = getModule(stack, MekanismModules.EXCAVATION_ESCALATION_UNIT);
         return module == null || !module.isEnabled() ? MekanismConfig.COMMON.gear.mekaToolBaseEfficiency : module.getCustomInstance().getEfficiency();
@@ -227,11 +229,11 @@ public class ItemMekaTool extends ItemEnergized implements IModuleContainerItem,
                 entityliving.setItemInHand(hand, stack);
             }
         });
-        EnergyStorage energyContainer = context.find(EnergyStorage.ITEM);
+        IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, context, 0);
         if (energyContainer != null) {
-            long energyRequired = getDestroyEnergy(stack, state.getDestroySpeed(world, pos), isModuleEnabled(stack, MekanismModules.SILK_TOUCH_UNIT));
+            FloatingLong energyRequired = getDestroyEnergy(stack, state.getDestroySpeed(world, pos), isModuleEnabled(stack, MekanismModules.SILK_TOUCH_UNIT));
             try(Transaction t=Transaction.openOuter()) {
-                energyContainer.extract(energyRequired, t);
+                energyContainer.extract(energyRequired, t, AutomationType.MANUAL);
                 t.commit();
             }
         }
@@ -257,13 +259,14 @@ public class ItemMekaTool extends ItemEnergized implements IModuleContainerItem,
                         attacker.setItemInHand(InteractionHand.MAIN_HAND, stack);
                     }
                 });
-                EnergyStorage energyContainer = context.find(EnergyStorage.ITEM);
-                if (energyContainer != null && energyContainer.getAmount() != 0) {
+                IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, context, 0);
+                if (energyContainer != null && !energyContainer.getEnergy().isZero()) {
                     //Try to extract full energy, even if we have a lower damage amount this is fine as that just means
                     // we don't have enough energy, but we will remove as much as we can, which is how much corresponds
                     // to the amount of damage we will actually do
                     try(Transaction t = Transaction.openOuter()) {
-                        energyContainer.extract((long) (MekanismConfig.COMMON.gear.mekaToolEnergyUsageWeapon * unitDamage / 4D), t);
+                        energyContainer.extract(MekanismConfig.COMMON.gear.mekaToolEnergyUsageWeapon.multiply(unitDamage / 4D), t, AutomationType.MANUAL);
+                        t.commit();
                     }
                 }
             }
@@ -327,23 +330,23 @@ public class ItemMekaTool extends ItemEnergized implements IModuleContainerItem,
 //        return super.onBlockStartBreak(stack, pos, player);
 //    }
 
-    private long getDestroyEnergy(boolean silk) {
+    private FloatingLong getDestroyEnergy(boolean silk) {
         return silk ? MekanismConfig.COMMON.gear.mekaToolEnergyUsageSilk : MekanismConfig.COMMON.gear.mekaToolEnergyUsage;
     }
 
-    public long getDestroyEnergy(ItemStack itemStack, float hardness, boolean silk) {
+    public FloatingLong getDestroyEnergy(ItemStack itemStack, float hardness, boolean silk) {
         return getDestroyEnergy(getDestroyEnergy(itemStack, silk), hardness);
     }
 
-    private long getDestroyEnergy(long baseDestroyEnergy, float hardness) {
-        return hardness == 0 ? baseDestroyEnergy / 2 : baseDestroyEnergy;
+    private FloatingLong getDestroyEnergy(FloatingLong baseDestroyEnergy, float hardness) {
+        return hardness == 0 ? baseDestroyEnergy.divide(2) : baseDestroyEnergy;
     }
 
-    private long getDestroyEnergy(ItemStack itemStack, boolean silk) {
-        long destroyEnergy = getDestroyEnergy(silk);
+    private FloatingLong getDestroyEnergy(ItemStack itemStack, boolean silk) {
+        FloatingLong destroyEnergy = getDestroyEnergy(silk);
         IModule<ModuleExcavationEscalationUnit> module = getModule(itemStack, MekanismModules.EXCAVATION_ESCALATION_UNIT);
         float efficiency = module == null || !module.isEnabled() ? MekanismConfig.COMMON.gear.mekaToolBaseEfficiency : module.getCustomInstance().getEfficiency();
-        return (long) (destroyEnergy * (double)efficiency);
+        return destroyEnergy.multiply(efficiency);
     }
 
     @NotNull
@@ -355,12 +358,12 @@ public class ItemMekaTool extends ItemEnergized implements IModuleContainerItem,
             if (attackAmplificationUnit != null && attackAmplificationUnit.isEnabled()) {
                 unitDamage = attackAmplificationUnit.getCustomInstance().getDamage();
                 if (unitDamage > 0) {
-                    long energyCost = (long) (MekanismConfig.COMMON.gear.mekaToolEnergyUsageWeapon * unitDamage / 4D);
-                    EnergyStorage energyContainer = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
-                    long energy = energyContainer == null ? 0 : energyContainer.getAmount();
-                    if (energy < energyCost) {
+                    FloatingLong energyCost = MekanismConfig.COMMON.gear.mekaToolEnergyUsageWeapon.multiply(unitDamage / 4D);
+                    IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, 0);
+                    FloatingLong energy = energyContainer == null ? FloatingLong.ZERO : energyContainer.getEnergy();
+                    if (energy.smallerThan(energyCost)) {
                         //If we don't have enough power use it at a reduced power level (this will be false the majority of the time)
-                        double bonusDamage = (double) (unitDamage * energy) / energyCost;
+                        double bonusDamage = unitDamage * energy.divideToLevel(energyCost);
                         if (bonusDamage > 0) {
                             //If we actually have bonus damage (as we might not if we don't have any energy stored, and then
                             // we can just use the cache for as if there was no bonus damage)
@@ -404,9 +407,9 @@ public class ItemMekaTool extends ItemEnergized implements IModuleContainerItem,
                         if (distance < 5) {
                             return InteractionResultHolder.pass(stack);
                         }
-                        EnergyStorage energyContainer = ContainerItemContext.forPlayerInteraction(player, hand).find(EnergyStorage.ITEM);
-                        long energyNeeded = (long) (MekanismConfig.COMMON.gear.mekaToolEnergyUsageTeleport * distance / 10D);
-                        if (energyContainer == null || energyContainer.getAmount() < energyNeeded) {
+                        IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, ContainerItemContext.forPlayerInteraction(player, hand), 0);
+                        FloatingLong energyNeeded = MekanismConfig.COMMON.gear.mekaToolEnergyUsageTeleport.multiply(distance / 10D);
+                        if (energyContainer == null || energyContainer.getEnergy().smallerThan(energyNeeded)) {
                             return InteractionResultHolder.fail(stack);
                         }
                         double targetX = pos.getX() + 0.5;
@@ -419,7 +422,7 @@ public class ItemMekaTool extends ItemEnergized implements IModuleContainerItem,
                         }*/
                         //Note: We intentionally don't use the event's coordinates as we do not support changing the location the Meka-Tool is teleporting to
                         try(Transaction t=Transaction.openOuter()) {
-                            energyContainer.extract(energyNeeded, t);
+                            energyContainer.extract(energyNeeded, t, AutomationType.MANUAL);
                         }
                         if (player.isPassenger()) {
                             player.dismountTo(targetX, targetY, targetZ);
@@ -480,13 +483,13 @@ public class ItemMekaTool extends ItemEnergized implements IModuleContainerItem,
     }
 
     @Override
-    protected long getMaxEnergy(ItemStack stack) {
+    protected FloatingLong getMaxEnergy(ItemStack stack) {
         IModule<ModuleEnergyUnit> module = getModule(stack, MekanismModules.ENERGY_UNIT);
         return module == null ? MekanismConfig.COMMON.gear.mekaToolBaseEnergyCapacity : module.getCustomInstance().getEnergyCapacity(module);
     }
 
     @Override
-    protected long getChargeRate(ItemStack stack) {
+    protected FloatingLong getChargeRate(ItemStack stack) {
         IModule<ModuleEnergyUnit> module = getModule(stack, MekanismModules.ENERGY_UNIT);
         return module == null ? MekanismConfig.COMMON.gear.mekaToolBaseChargeRate : module.getCustomInstance().getChargeRate(module);
     }

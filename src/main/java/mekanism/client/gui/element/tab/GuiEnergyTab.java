@@ -1,6 +1,8 @@
 package mekanism.client.gui.element.tab;
 
 import mekanism.api.IIncrementalEnum;
+import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.client.gui.IGuiWrapper;
 import mekanism.client.gui.element.GuiTexturedElement;
 import mekanism.common.MekanismLang;
@@ -34,8 +36,8 @@ public class GuiEnergyTab extends GuiTexturedElement {
         infoHandler = handler;
     }
 
-    public GuiEnergyTab(IGuiWrapper gui, MachineEnergyContainer<?> energyContainer, LongSupplier lastEnergyUsed) {
-        this(gui, () -> List.of(MekanismLang.USING.translate(EnergyDisplay.of(lastEnergyUsed.getAsLong())),
+    public GuiEnergyTab(IGuiWrapper gui, MachineEnergyContainer<?> energyContainer, FloatingLongSupplier lastEnergyUsed) {
+        this(gui, () -> List.of(MekanismLang.USING.translate(EnergyDisplay.of(lastEnergyUsed.get())),
               MekanismLang.NEEDED.translate(EnergyDisplay.of(energyContainer.getNeeded()))));
     }
 
@@ -45,7 +47,7 @@ public class GuiEnergyTab extends GuiTexturedElement {
             //Note: This isn't the most accurate using calculation as deactivation doesn't sync instantly
             // to the client, but it is close enough given a lot more things would have to be kept track of otherwise
             // which would lead to higher memory usage
-            long using = isActive.getAsBoolean() ? energyContainer.getEnergyPerTick() : 0;
+            FloatingLong using = isActive.getAsBoolean() ? energyContainer.getEnergyPerTick() : FloatingLong.ZERO;
             return List.of(MekanismLang.USING.translate(EnergyDisplay.of(using)),
                   MekanismLang.NEEDED.translate(EnergyDisplay.of(energyContainer.getNeeded())));
         });

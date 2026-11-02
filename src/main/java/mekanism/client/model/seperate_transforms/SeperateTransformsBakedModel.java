@@ -13,7 +13,8 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.List;
+import java.util.Map;
 
 public class SeperateTransformsBakedModel implements BakedModel, CustomPerspectiveModels {
 

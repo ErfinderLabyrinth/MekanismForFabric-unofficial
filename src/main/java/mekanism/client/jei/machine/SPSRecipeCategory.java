@@ -40,7 +40,7 @@ public class SPSRecipeCategory extends BaseRecipeCategory<SPSJEIRecipe> {
             List<Component> list = new ArrayList<>();
             list.add(MekanismLang.STATUS.translate(MekanismLang.ACTIVE));
             list.add(MekanismLang.SPS_ENERGY_INPUT.translate(EnergyDisplay.of(
-                  MekanismConfig.COMMON.general.spsEnergyPerInput * MekanismConfig.COMMON.general.spsInputPerAntimatter)));
+                    MekanismConfig.COMMON.general.spsEnergyPerInput.multiply(MekanismConfig.COMMON.general.spsInputPerAntimatter))));
             list.add(MekanismLang.PROCESS_RATE_MB.translate(1.0));
             return list;
         }));

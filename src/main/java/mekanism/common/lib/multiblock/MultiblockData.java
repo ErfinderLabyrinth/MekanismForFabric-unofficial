@@ -46,7 +46,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.*;
 import java.util.function.BiPredicate;
@@ -228,7 +227,7 @@ public class MultiblockData implements IContentsListener, ITileHeatHandler, ICon
         }
         if (shouldCap(CacheSubstance.ENERGY)) {
             for (IEnergyContainer container : getEnergyContainers()) {
-                container.setEnergy(Long.min(container.getEnergy(), container.getMaxEnergy()));
+                container.setEnergy(container.getEnergy().min(container.getMaxEnergy()));
             }
         }
         updateEjectors(world);
@@ -437,8 +436,8 @@ public class MultiblockData implements IContentsListener, ITileHeatHandler, ICon
     }
 
     @NotNull
-    public EnergyStorage getEnergyStorage(@Nullable Direction side) {
-        return isFormed() ? energyContainers.get(0) : EnergyStorage.EMPTY;
+    public List<IEnergyContainer> getEnergyStorage(@Nullable Direction side) {
+        return isFormed() ? energyContainers : List.of();
     }
 
     public Set<Direction> getDirectionsToEmit(BlockPos pos) {

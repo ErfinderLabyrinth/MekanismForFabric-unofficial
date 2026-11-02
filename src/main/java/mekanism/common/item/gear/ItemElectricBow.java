@@ -1,6 +1,10 @@
 package mekanism.common.item.gear;
 
+import mekanism.api.AutomationType;
 import mekanism.api.NBTConstants;
+import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.energy.IStrictEnergyHandler;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.text.EnumColor;
 import mekanism.common.MekanismLang;
 import mekanism.common.capabilities.energy.BasicEnergyContainer;
@@ -30,7 +34,6 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
 
@@ -50,13 +53,13 @@ public class ItemElectricBow extends BowItem implements IModeItem, IItemHUDProvi
     public void releaseUsing(@NotNull ItemStack stack, @NotNull Level world, @NotNull LivingEntity entityLiving, int timeLeft) {
         if (entityLiving instanceof Player player) {
             //Vanilla diff - Get the energy container and validate we have enough energy, because if something went wrong, then we can exit early
-            EnergyStorage energyContainer = null;
-            long energyNeeded = 0;
+            IEnergyContainer energyContainer = null;
+            FloatingLong energyNeeded = FloatingLong.ZERO;
             if (!player.isCreative()) {
-                energyContainer = ContainerItemContext.forPlayerInteraction(player, player.getUsedItemHand()).find(EnergyStorage.ITEM);
+                energyContainer = StorageUtils.getEnergyContainer(stack, ContainerItemContext.forPlayerInteraction(player, player.getUsedItemHand()), 0);
                 energyNeeded = getFireState(stack) ? MekanismConfig.COMMON.gear.electricBowEnergyUsageFire : MekanismConfig.COMMON.gear.electricBowEnergyUsage;
                 try(Transaction t=Transaction.openOuter()) {
-                    if (energyContainer == null || energyContainer.extract(energyNeeded, t) < energyNeeded) {
+                    if (energyContainer == null || energyContainer.extract(energyNeeded, t, AutomationType.MANUAL).smallerThan(energyNeeded)) {
                         return;
                     }
                 }
@@ -99,7 +102,7 @@ public class ItemElectricBow extends BowItem implements IModeItem, IItemHUDProvi
                     //Vanilla diff - Instead of damaging the item we remove energy from it
                     if (energyContainer != null) {
                         try(Transaction t=Transaction.openOuter()) {
-                            energyContainer.extract(energyNeeded, t);
+                            energyContainer.extract(energyNeeded, t, AutomationType.MANUAL);
                             t.commit();
                         }
                     }
@@ -177,7 +180,7 @@ public class ItemElectricBow extends BowItem implements IModeItem, IItemHUDProvi
 
     @Override
     public void addItems(CreativeModeTab.Output tabOutput) {
-        tabOutput.accept(StorageUtils.getFilledEnergyVariant(new ItemStack(this)));
+        tabOutput.accept(StorageUtils.getFilledEnergyVariant(new ItemStack(this), MekanismConfig.COMMON.gear.electricBowMaxEnergy));
     }
 
 //    @Override
@@ -193,9 +196,9 @@ public class ItemElectricBow extends BowItem implements IModeItem, IItemHUDProvi
 //    }
 
     @Override
-    public EnergyStorage getEnergyStorage(ContainerItemContext context) {
-        return new EnergyItemStorage(context, () -> RateLimitEnergyHandler.create(() -> MekanismConfig.COMMON.gear.electricBowChargeRate, () -> MekanismConfig.COMMON.gear.electricBowMaxEnergy,
-                BasicEnergyContainer.manualOnly, BasicEnergyContainer.alwaysTrue));
+    public IStrictEnergyHandler getEnergyStorage(ContainerItemContext context) {
+        return new EnergyItemStorage(context, () -> List.of(RateLimitEnergyHandler.create(() -> MekanismConfig.COMMON.gear.electricBowChargeRate, () -> MekanismConfig.COMMON.gear.electricBowMaxEnergy,
+                BasicEnergyContainer.manualOnly, BasicEnergyContainer.alwaysTrue)));
     }
 
     @Override

@@ -1,11 +1,10 @@
 package mekanism.common.item;
 
-import mekanism.api.IConfigurable;
-import mekanism.api.IIncrementalEnum;
-import mekanism.api.NBTConstants;
-import mekanism.api.RelativeSide;
+import mekanism.api.*;
 import mekanism.api.annotations.NothingNullByDefault;
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.inventory.IMekanismInventory;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.math.MathUtils;
 import mekanism.api.radial.IRadialDataHelper;
 import mekanism.api.radial.RadialData;
@@ -35,8 +34,8 @@ import mekanism.common.tile.interfaces.ISideConfiguration;
 import mekanism.common.util.InventoryUtils;
 import mekanism.common.util.MekanismUtils;
 import mekanism.common.util.MekanismUtils.ResourceType;
+import mekanism.common.util.StorageUtils;
 import mekanism.common.util.WorldUtils;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
@@ -57,7 +56,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
 import java.util.Objects;
@@ -107,10 +105,10 @@ public class ItemConfigurator extends ItemEnergized implements IRadialEnumModeIt
                             return InteractionResult.FAIL;
                         } else {
                             if (!player.isCreative()) {
-                                EnergyStorage energyContainer = ContainerItemContext.forPlayerInteraction(context.getPlayer(), context.getHand()).find(EnergyStorage.ITEM);
-                                long energyPerConfigure = MekanismConfig.COMMON.gear.configuratorEnergyPerConfigure;
+                                IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, 0);
+                                FloatingLong energyPerConfigure = MekanismConfig.COMMON.gear.configuratorEnergyPerConfigure;
                                 try(Transaction t=Transaction.openOuter()) {
-                                    if (energyContainer == null || energyContainer.extract(energyPerConfigure, t) < energyPerConfigure) {
+                                    if (energyContainer == null || energyContainer.extract(energyPerConfigure, t, AutomationType.MANUAL).smallerThan(energyPerConfigure)) {
                                         return InteractionResult.FAIL;
                                     }
                                     t.commit();
@@ -156,17 +154,17 @@ public class ItemConfigurator extends ItemEnergized implements IRadialEnumModeIt
                         }
                         return InteractionResult.FAIL;
                     }
-                    EnergyStorage energyContainer = creative ? null : ContainerItemContext.ofPlayerHand(player, context.getHand()).find(EnergyStorage.ITEM);
+                    IEnergyContainer energyContainer = creative ? null : StorageUtils.getEnergyContainer(stack, 0);
                     if (!creative && energyContainer == null) {
                         return InteractionResult.FAIL;
                     }
                     //TODO: Switch this to items being handled by TileEntityMekanism, energy handled here (via lambdas?)
-                    long energyPerItemDump = MekanismConfig.COMMON.gear.configuratorEnergyPerItem;
+                    FloatingLong energyPerItemDump = MekanismConfig.COMMON.gear.configuratorEnergyPerItem;
                     for (StorageView<ItemVariant> inventorySlot : inv.getItemStorage(null)) {
                         if (!inventorySlot.isResourceBlank() && inventorySlot.getAmount() != 0) {
                             if (!creative) {
                                 try(Transaction t=Transaction.openOuter()) {
-                                    if (energyContainer.extract(energyPerItemDump, t) < energyPerItemDump) {
+                                    if (energyContainer.extract(energyPerItemDump, t, AutomationType.MANUAL).smallerThan(energyPerItemDump)) {
                                         break;
                                     }
                                     t.commit();

@@ -1,9 +1,13 @@
 package mekanism.common;
 
+import mekanism.api.AutomationType;
 import mekanism.api.chemical.gas.GasStack;
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.functions.FloatSupplier;
 import mekanism.api.gear.IModule;
 import mekanism.api.gear.IModuleHelper;
+import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.common.base.KeySync;
 import mekanism.common.config.MekanismConfig;
 import mekanism.common.content.gear.IBlastingItem;
@@ -22,6 +26,7 @@ import mekanism.common.registries.MekanismModules;
 import mekanism.common.tags.MekanismTags;
 import mekanism.common.util.ChemicalUtil;
 import mekanism.common.util.MekanismUtils;
+import mekanism.common.util.StorageUtils;
 import net.fabricmc.fabric.api.tag.convention.v1.ConventionalFluidTags;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
@@ -38,12 +43,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.function.LongSupplier;
 
 public class CommonPlayerTickHandler {
 
@@ -240,17 +243,17 @@ public class CommonPlayerTickHandler {
         return false;
     }
 
-    private boolean tryAbsorbAll(float amount, @Nullable EnergyStorage energyContainer, FloatSupplier absorptionRatio, LongSupplier energyCost) {
+    private boolean tryAbsorbAll(float amount, @Nullable IEnergyContainer energyContainer, FloatSupplier absorptionRatio, FloatingLongSupplier energyCost) {
         if (energyContainer != null && absorptionRatio.getAsFloat() == 1) {
-            long energyRequirement = (long) (energyCost.getAsLong() * (double)amount);
-            if (energyRequirement == 0) {
+            FloatingLong energyRequirement = energyCost.get().multiply(amount);
+            if (energyRequirement.isZero()) {
                 //No energy is actually needed to absorb the damage, either because of the config
                 // or how small the amount to absorb is
                 return true;
             }
             try(Transaction t=Transaction.openOuter()) {
-                long simulatedExtract = energyContainer.extract(energyRequirement, t);
-                if (simulatedExtract == energyRequirement) {
+                FloatingLong simulatedExtract = energyContainer.extract(energyRequirement, t, AutomationType.MANUAL);
+                if (simulatedExtract.equals(energyRequirement)) {
                     //If we could fully negate the damage cancel the event and extract it
                     t.commit();
                     return true;
@@ -260,19 +263,19 @@ public class CommonPlayerTickHandler {
         return false;
     }
 
-    private boolean handleDamage(float amountSource, Consumer<Float> setAmount, @Nullable EnergyStorage energyContainer, FloatSupplier absorptionRatio, LongSupplier energyCost) {
+    private boolean handleDamage(float amountSource, Consumer<Float> setAmount, @Nullable IEnergyContainer energyContainer, FloatSupplier absorptionRatio, FloatingLongSupplier energyCost) {
         if (energyContainer != null) {
             float absorption = absorptionRatio.getAsFloat();
             float amount = amountSource * absorption;
-            long energyRequirement = (long) (energyCost.getAsLong() * (double)amount);
+            FloatingLong energyRequirement = energyCost.get().multiply(amount);
             float ratioAbsorbed;
-            if (energyRequirement == 0) {
+            if (energyRequirement.isZero()) {
                 //No energy is actually needed to absorb the damage, either because of the config
                 // or how small the amount to absorb is
                 ratioAbsorbed = absorption;
             } else {
                 try(Transaction t=Transaction.openOuter()) {
-                    ratioAbsorbed = absorption * ((float) energyContainer.extract(energyRequirement, t) / amount);
+                    ratioAbsorbed = absorption * energyContainer.extract(energyRequirement, t, AutomationType.MANUAL).divide(amount).floatValue();
                     t.commit();
                 }
             }
@@ -293,8 +296,8 @@ public class CommonPlayerTickHandler {
             IModule<ModuleHydraulicPropulsionUnit> module = IModuleHelper.INSTANCE.load(player.getItemBySlot(EquipmentSlot.FEET), MekanismModules.HYDRAULIC_PROPULSION_UNIT);
             if (module != null && module.isEnabled() && Mekanism.keyMap.has(player.getUUID(), KeySync.BOOST)) {
                 float boost = module.getCustomInstance().getBoost();
-                long usage = (long) (MekanismConfig.COMMON.gear.mekaSuitBaseJumpEnergyUsage * (boost / 0.1F));
-                EnergyStorage energyContainer = module.getEnergyContainer();
+                FloatingLong usage = MekanismConfig.COMMON.gear.mekaSuitBaseJumpEnergyUsage.multiply(boost / 0.1F);
+                IEnergyContainer energyContainer = module.getEnergyContainer();
                 if (module.canUseEnergy(player, energyContainer, usage, false)) {
                     // if we're sprinting with the boost module, limit the height
                     IModule<ModuleLocomotiveBoostingUnit> boostModule = IModuleHelper.INSTANCE.load(player.getItemBySlot(EquipmentSlot.LEGS), MekanismModules.LOCOMOTIVE_BOOSTING_UNIT);
@@ -315,22 +318,20 @@ public class CommonPlayerTickHandler {
     private FallEnergyInfo getFallAbsorptionEnergyInfo(LivingEntity base) {
         ItemStack feetStack = base.getItemBySlot(EquipmentSlot.FEET);
         if (!feetStack.isEmpty()) {
-            SimpleSingleStackStorage storage = new SimpleSingleStackStorage(feetStack);
-            ContainerItemContext cic = ContainerItemContext.ofSingleSlot(storage);
             if (feetStack.getItem() instanceof ItemFreeRunners boots) {
                 if (boots.getMode(feetStack).preventsFallDamage()) {
-                    return new FallEnergyInfo(cic.find(EnergyStorage.ITEM), () -> MekanismConfig.COMMON.gear.freeRunnerFallDamageRatio,
+                    return new FallEnergyInfo(StorageUtils.getEnergyContainer(feetStack, 0), () -> MekanismConfig.COMMON.gear.freeRunnerFallDamageRatio,
                             () -> MekanismConfig.COMMON.gear.freeRunnerFallEnergyCost);
                 }
             } else if (feetStack.getItem() instanceof ItemMekaSuitArmor) {
-                return new FallEnergyInfo(cic.find(EnergyStorage.ITEM), () ->MekanismConfig.COMMON.gear.mekaSuitFallDamageRatio,
+                return new FallEnergyInfo(StorageUtils.getEnergyContainer(feetStack, 0), () -> MekanismConfig.COMMON.gear.mekaSuitFallDamageRatio,
                         () -> MekanismConfig.COMMON.gear.mekaSuitEnergyUsageFall);
             }
         }
         return null;
     }
 
-    private record FallEnergyInfo(@Nullable EnergyStorage container, FloatSupplier damageRatio, LongSupplier energyCost) {
+    private record FallEnergyInfo(@Nullable IEnergyContainer container, FloatSupplier damageRatio, FloatingLongSupplier energyCost) {
     }
 
     public float getBreakSpeed(Player player, float speed, BlockState state, Optional<BlockPos> position) {

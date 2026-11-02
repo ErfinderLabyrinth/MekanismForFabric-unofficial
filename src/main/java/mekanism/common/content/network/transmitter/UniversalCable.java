@@ -1,8 +1,10 @@
 package mekanism.common.content.network.transmitter;
 
+import mekanism.api.AutomationType;
 import mekanism.api.NBTConstants;
 import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.energy.IMekanismStrictEnergyHandler;
+import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.math.FloatingLong;
 import mekanism.api.providers.IBlockProvider;
 import mekanism.common.block.attribute.Attribute;
@@ -25,23 +27,22 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.*;
 
-public class UniversalCable extends BufferedTransmitter<EnergyStorage, EnergyNetwork, Long, UniversalCable> implements IMekanismStrictEnergyHandler,
+public class UniversalCable extends BufferedTransmitter<IStrictEnergyHandler, EnergyNetwork, FloatingLong, UniversalCable> implements IMekanismStrictEnergyHandler,
       IUpgradeableTransmitter<UniversalCableUpgradeData> {
 
     public final CableTier tier;
 
     private final List<IEnergyContainer> energyContainers;
     public final BasicEnergyContainer buffer;
-    public long lastWrite = 0;
+    public FloatingLong lastWrite = FloatingLong.ZERO;
 
     public UniversalCable(IBlockProvider blockProvider, TileEntityTransmitter tile) {
         super(tile, TransmissionType.ENERGY);
         this.tier = Attribute.getTier(blockProvider, CableTier.class);
-        buffer = BasicEnergyContainer.create(getCapacity(), BasicEnergyContainer.alwaysFalse, BasicEnergyContainer.alwaysTrue, this);
+        buffer = BasicEnergyContainer.create(getCapacityAsFloatingLong(), BasicEnergyContainer.alwaysFalse, BasicEnergyContainer.alwaysTrue, this);
         energyContainers = Collections.singletonList(buffer);
     }
 
@@ -50,7 +51,7 @@ public class UniversalCable extends BufferedTransmitter<EnergyStorage, EnergyNet
     }
 
     @Override
-    protected BlockApiLookup<EnergyStorage, Direction> getAcceptorCacheLookup() {
+    protected BlockApiLookup<IStrictEnergyHandler, Direction> getAcceptorCacheLookup() {
         return null;
     }
 
@@ -73,15 +74,15 @@ public class UniversalCable extends BufferedTransmitter<EnergyStorage, EnergyNet
     public void pullFromAcceptors() {
         Set<Direction> connections = getConnections(ConnectionType.PULL);
         if (!connections.isEmpty()) {
-            for (EnergyStorage connectedAcceptor : getAcceptorCache().getConnectedAcceptors(connections)) {
-                long received;
+            for (IStrictEnergyHandler connectedAcceptor : getAcceptorCache().getConnectedAcceptors(connections)) {
+                FloatingLong received;
                 try(Transaction t=Transaction.openOuter()) {
-                    received = connectedAcceptor.extract(getAvailablePull(), t);
+                    received = connectedAcceptor.extractEnergy(getAvailablePull(), t);
                 }
                 try(Transaction t = Transaction.openOuter()) {
-                    if (received != 0 && takeEnergy(received, t) == received) {
+                    if (!received.isZero() && takeEnergy(received, t).equals(received)) {
                         //If we received some energy and are able to insert it all
-                        connectedAcceptor.extract(received, t);
+                        connectedAcceptor.extractEnergy(received, t);
                         t.commit();
                     }
                 }
@@ -89,19 +90,19 @@ public class UniversalCable extends BufferedTransmitter<EnergyStorage, EnergyNet
         }
     }
 
-    private long getAvailablePull() {
+    private FloatingLong getAvailablePull() {
         if (hasTransmitterNetwork()) {
-            return Long.min(getCapacity(), getTransmitterNetwork().energyContainer.getNeeded());
+            return getCapacityAsFloatingLong().min(getTransmitterNetwork().energyContainer.getNeeded());
         }
-        return Long.min(getCapacity(), buffer.getNeeded());
+        return getCapacityAsFloatingLong().min(buffer.getNeeded());
     }
 
     @Override
-    public EnergyStorage getEnergyContainer(@Nullable Direction side) {
+    public List<IEnergyContainer> getEnergyContainers(@Nullable Direction side) {
         if (hasTransmitterNetwork()) {
-            return getTransmitterNetwork().getEnergyContainer(side);
+            return getTransmitterNetwork().getEnergyContainers(side);
         }
-        return energyContainers.get(0);
+        return energyContainers;
     }
 
     @Override
@@ -130,14 +131,14 @@ public class UniversalCable extends BufferedTransmitter<EnergyStorage, EnergyNet
     @Override
     public void read(@NotNull CompoundTag nbtTags) {
         super.read(nbtTags);
-        if (nbtTags.contains(NBTConstants.ENERGY_STORED, Tag.TAG_LONG)) {
+        if (nbtTags.contains(NBTConstants.ENERGY_STORED, Tag.TAG_STRING)) {
             try {
-                lastWrite = nbtTags.getLong(NBTConstants.ENERGY_STORED);
+                lastWrite = FloatingLong.parseFloatingLong(nbtTags.getString(NBTConstants.ENERGY_STORED));
             } catch (NumberFormatException e) {
-                lastWrite = 0;
+                lastWrite = FloatingLong.ZERO;
             }
         } else {
-            lastWrite = 0;
+            lastWrite = FloatingLong.ZERO;
         }
         buffer.setEnergy(lastWrite);
     }
@@ -149,10 +150,10 @@ public class UniversalCable extends BufferedTransmitter<EnergyStorage, EnergyNet
         if (hasTransmitterNetwork()) {
             getTransmitterNetwork().validateSaveShares(this);
         }
-        if (lastWrite == 0) {
+        if (lastWrite.isZero()) {
             nbtTags.remove(NBTConstants.ENERGY_STORED);
         } else {
-            nbtTags.putLong(NBTConstants.ENERGY_STORED, lastWrite);
+            nbtTags.putString(NBTConstants.ENERGY_STORED, lastWrite.toString());
         }
         return nbtTags;
     }
@@ -174,29 +175,29 @@ public class UniversalCable extends BufferedTransmitter<EnergyStorage, EnergyNet
 
     @NotNull
     @Override
-    public Long releaseShare() {
-        long energy = buffer.getEnergy();
+    public FloatingLong releaseShare() {
+        FloatingLong energy = buffer.getEnergy();
         buffer.setEmpty();
         return energy;
     }
 
     @NotNull
     @Override
-    public Long getShare() {
+    public FloatingLong getShare() {
         return buffer.getEnergy();
     }
 
     @Override
     public boolean noBufferOrFallback() {
-        return getBufferWithFallback() == 0;
+        return getBufferWithFallback().isZero();
     }
 
     @NotNull
     @Override
-    public Long getBufferWithFallback() {
-        long buffer = getShare();
+    public FloatingLong getBufferWithFallback() {
+        FloatingLong buffer = getShare();
         //If we don't have a buffer try falling back to the network's buffer
-        if (buffer == 0 && hasTransmitterNetwork()) {
+        if (buffer.isZero() && hasTransmitterNetwork()) {
             return getTransmitterNetwork().getBuffer();
         }
         return buffer;
@@ -206,8 +207,8 @@ public class UniversalCable extends BufferedTransmitter<EnergyStorage, EnergyNet
     public void takeShare() {
         if (hasTransmitterNetwork()) {
             EnergyNetwork transmitterNetwork = getTransmitterNetwork();
-            if (!transmitterNetwork.energyContainer.isEmpty() && lastWrite != 0) {
-                transmitterNetwork.energyContainer.setEnergy(transmitterNetwork.energyContainer.getEnergy() - lastWrite);
+            if (!transmitterNetwork.energyContainer.isEmpty() && !lastWrite.isZero()) {
+                transmitterNetwork.energyContainer.setEnergy(transmitterNetwork.energyContainer.getEnergy().subtract(lastWrite));
                 buffer.setEnergy(lastWrite);
             }
         }
@@ -226,17 +227,17 @@ public class UniversalCable extends BufferedTransmitter<EnergyStorage, EnergyNet
     /**
      * @return remainder
      */
-    private long takeEnergy(long amount, Transaction t) {
+    private FloatingLong takeEnergy(FloatingLong amount, Transaction t) {
         if (hasTransmitterNetwork()) {
-            return getTransmitterNetwork().energyContainer.insert(amount, t);
+            return getTransmitterNetwork().energyContainer.insert(amount, t, AutomationType.INTERNAL);
         }
-        return buffer.insert(amount, t);
+        return buffer.insert(amount, t, AutomationType.INTERNAL);
     }
 
     @Override
     protected void handleContentsUpdateTag(@NotNull EnergyNetwork network, @NotNull CompoundTag tag) {
         super.handleContentsUpdateTag(network, tag);
-        NBTUtils.setLongIfPresent(tag, NBTConstants.ENERGY_STORED, network.energyContainer::setEnergy);
+        NBTUtils.setFloatingLongIfPresent(tag, NBTConstants.ENERGY_STORED, network.energyContainer::setEnergy);
         NBTUtils.setFloatIfPresent(tag, NBTConstants.SCALE, scale -> network.currentScale = scale);
     }
 }

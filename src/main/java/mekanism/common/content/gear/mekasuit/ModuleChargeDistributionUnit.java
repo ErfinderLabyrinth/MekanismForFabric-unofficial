@@ -1,6 +1,8 @@
 package mekanism.common.content.gear.mekasuit;
 
 import mekanism.api.annotations.ParametersAreNotNullByDefault;
+import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.gear.ICustomModule;
 import mekanism.api.gear.IModule;
 import mekanism.api.gear.config.IModuleConfigItem;
@@ -11,19 +13,15 @@ import mekanism.common.Mekanism;
 import mekanism.common.MekanismLang;
 import mekanism.common.config.MekanismConfig;
 import mekanism.common.content.network.distribution.EnergySaveTarget;
-import mekanism.common.inventory.SimpleSingleStackStorage;
+import mekanism.common.integration.energy.EnergyCompatUtils;
 import mekanism.common.util.EmitUtils;
+import mekanism.common.util.StorageUtils;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.item.PlayerInventoryStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
-import net.minecraft.core.NonNullList;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import team.reborn.energy.api.EnergyStorage;
-
-import java.util.ArrayList;
-import java.util.List;
 
 @ParametersAreNotNullByDefault
 public class ModuleChargeDistributionUnit implements ICustomModule<ModuleChargeDistributionUnit> {
@@ -52,42 +50,34 @@ public class ModuleChargeDistributionUnit implements ICustomModule<ModuleChargeD
     private void chargeSuit(Player player) {
         FloatingLong total = FloatingLong.ZERO;
         EnergySaveTarget saveTarget = new EnergySaveTarget(4);
-        NonNullList<ItemStack> armor = player.getInventory().armor;
-        List<SimpleSingleStackStorage> storages = new ArrayList<>();
-        for (int i = 0; i < armor.size(); i++) {
-            SimpleSingleStackStorage armorSlot = new SimpleSingleStackStorage(armor.get(i));
-            storages.set(i, armorSlot);
-            EnergyStorage energyStorage = ContainerItemContext.ofSingleSlot(armorSlot).find(EnergyStorage.ITEM);
-            if (energyStorage != null) {
-                saveTarget.addDelegate(energyStorage);
-                total = total.plusEqual(energyStorage.getAmount());
+        for (ItemStack stack : player.getArmorSlots()) {
+            IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, 0);
+            if (energyContainer != null) {
+                saveTarget.addDelegate(energyContainer);
+                total = total.plusEqual(energyContainer.getEnergy());
             }
         }
-        for (int i = 0; i < armor.size(); i++) {
-            if (armor.get(i) != storages.get(i).getStack()) {
-                armor.set(i, storages.get(i).getStack());
-            }
-        }
-        EmitUtils.sendToAcceptors(saveTarget, total.longValue());
+        EmitUtils.sendToAcceptors(saveTarget, total);
         saveTarget.save();
     }
 
     private void chargeInventory(IModule<ModuleChargeDistributionUnit> module, Player player) {
-        long toCharge = MekanismConfig.COMMON.gear.mekaSuitInventoryChargeRate;
+        FloatingLong toCharge = MekanismConfig.COMMON.gear.mekaSuitInventoryChargeRate;
         // first try to charge mainhand/offhand item
         toCharge = charge(module, player, ContainerItemContext.ofPlayerHand(player, InteractionHand.MAIN_HAND), toCharge);
         toCharge = charge(module, player, ContainerItemContext.ofPlayerHand(player, InteractionHand.OFF_HAND), toCharge);
-        if (toCharge != 0) {
+        if (!toCharge.isZero()) {
             PlayerInventoryStorage inventoryStorage = PlayerInventoryStorage.of(player);
             for (int i = 0; i < 36; i++) {
                 if (i != player.getInventory().selected) {
                     toCharge = charge(module, player, ContainerItemContext.ofPlayerSlot(player, inventoryStorage.getSlot(i)), toCharge);
-                    if (toCharge == 0) {
+                    if (toCharge.isZero()) {
                         break;
                     }
                 }
             }
-            if (toCharge != 0 && Mekanism.hooks.CuriosLoaded) {
+            if (!toCharge.isZero() && Mekanism.hooks.CuriosLoaded) {
+                //TODO add Support
 //                Optional<? extends IItemHandler> curiosInventory = CuriosIntegration.getCuriosInventory(player);
 //                if (curiosInventory.isPresent()) {
 //                    IItemHandler handler = curiosInventory.get();
@@ -103,22 +93,22 @@ public class ModuleChargeDistributionUnit implements ICustomModule<ModuleChargeD
     }
 
     /** return rejects */
-    private long charge(IModule<ModuleChargeDistributionUnit> module, Player player, ContainerItemContext context, long amount) {
-        if (!context.getItemVariant().isBlank() && context.getAmount() != 0 && amount != 0) {
-            EnergyStorage storage = context.find(EnergyStorage.ITEM);
-            if (storage != null) {
-                long simulatedInserted;
+    private FloatingLong charge(IModule<ModuleChargeDistributionUnit> module, Player player, ContainerItemContext context, FloatingLong amount) {
+        if (!context.getItemVariant().isBlank() && context.getAmount() != 0 && !amount.isZero()) {
+            IStrictEnergyHandler handler = EnergyCompatUtils.getStrictEnergyHandler(context.getItemVariant().toStack(Math.toIntExact(context.getAmount())), context);
+            if (handler != null) {
+                FloatingLong remaining;
                 try(Transaction t=Transaction.openOuter()) {
-                    simulatedInserted = storage.insert(amount, t);
+                    remaining = handler.insertEnergy(amount, t);
                 }
-                if (simulatedInserted > 0) {
+                if (remaining.smallerThan(amount)) {
                     //If we can actually insert any energy into
-                    long inserted;
+                    FloatingLong usedEnergy = module.useEnergy(player, amount.subtract(remaining), false);
                     try(Transaction t=Transaction.openOuter()) {
-                        inserted = storage.insert(module.useEnergy(player, simulatedInserted, false), t);
+                        FloatingLong result = handler.insertEnergy(usedEnergy, t).add(remaining);
                         t.commit();
+                        return result;
                     }
-                    return amount - inserted;
                 }
             }
         }

@@ -11,16 +11,19 @@ import mekanism.api.chemical.infuse.InfusionStack;
 import mekanism.api.chemical.pigment.PigmentStack;
 import mekanism.api.chemical.slurry.SlurryStack;
 import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.energy.IMekanismStrictEnergyHandler;
+import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.fluid.IExtendedFluidTank;
 import mekanism.api.heat.IHeatCapacitor;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.math.MathUtils;
 import mekanism.api.text.EnumColor;
 import mekanism.api.text.ILangEntry;
 import mekanism.api.text.TextComponentUtil;
 import mekanism.common.MekanismLang;
 import mekanism.common.capabilities.Capabilities;
+import mekanism.common.capabilities.energy.BasicEnergyContainer;
 import mekanism.common.capabilities.heat.BasicHeatCapacitor;
-import mekanism.common.inventory.SimpleSingleStackStorage;
 import mekanism.common.util.text.EnergyDisplay;
 import mekanism.common.util.text.TextUtils;
 import net.fabricmc.fabric.api.lookup.v1.item.ItemApiLookup;
@@ -29,12 +32,10 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
-import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.Collections;
 import java.util.Iterator;
@@ -51,10 +52,13 @@ public class StorageUtils {
     }
 
     public static void addStoredEnergy(@NotNull ItemStack stack, @NotNull List<Component> tooltip, boolean showMissingCap, ILangEntry langEntry) {
-        EnergyStorage energyHandlerItem = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
+        IStrictEnergyHandler energyHandlerItem = ContainerItemContext.withConstant(stack).find(Capabilities.STRICT_ENERGY_ITEM);
         if (energyHandlerItem != null) {
-            tooltip.add(langEntry.translateColored(EnumColor.BRIGHT_GREEN, EnumColor.GRAY,
-                    EnergyDisplay.of(energyHandlerItem.getAmount(), energyHandlerItem.getCapacity())));
+            int energyContainerCount = energyHandlerItem.getEnergyContainerCount();
+            for (int container = 0; container < energyContainerCount; container++) {
+                tooltip.add(langEntry.translateColored(EnumColor.BRIGHT_GREEN, EnumColor.GRAY,
+                        EnergyDisplay.of(energyHandlerItem.getEnergy(container), energyHandlerItem.getMaxEnergy(container))));
+            }
         } else if (showMissingCap) {
             tooltip.add(langEntry.translateColored(EnumColor.BRIGHT_GREEN, EnumColor.GRAY, EnergyDisplay.ZERO));
         }
@@ -229,44 +233,42 @@ public class StorageUtils {
      * Gets the energy if one is stored from an item's container going off the basis there is a single energy container. This is for cases when we may not actually have
      * an energy handler attached to our item, but it may have stored data in its container from when it was a block
      */
-    public static long getStoredEnergyFromNBT(ItemStack stack) {
-        EnergyStorage storage = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
-        if (storage != null) {
-            return storage.getAmount();
-        }
-        return 0;
+    public static FloatingLong getStoredEnergyFromNBT(ItemStack stack) {
+        BasicEnergyContainer container = BasicEnergyContainer.create(FloatingLong.MAX_VALUE, null);
+        ItemDataUtils.readContainers(stack, NBTConstants.ENERGY_CONTAINERS, Collections.singletonList(container));
+        return container.getEnergy();
     }
 
-    public static ItemStack getFilledEnergyVariant(ItemStack toFill) {
+    public static ItemStack getFilledEnergyVariant(ItemStack toFill, FloatingLong capacity) {
         //Manually handle this as capabilities are not necessarily loaded yet (at least not on the first call to this, which is made via fillItemGroup)
-        SimpleSingleStackStorage itemStorage = new SimpleSingleStackStorage(toFill);
-        EnergyStorage energyStorage = ContainerItemContext.ofSingleSlot(itemStorage).find(EnergyStorage.ITEM);
-        if (energyStorage != null) {
-            try(Transaction t=Transaction.openOuter()) {
-                energyStorage.insert(Long.MAX_VALUE, t);
-                t.commit();
-            }
-        }
-        return itemStorage.getStack();
+        BasicEnergyContainer container = BasicEnergyContainer.create(capacity, null);
+        container.setEnergy(capacity);
+        ItemDataUtils.writeContainers(toFill, NBTConstants.ENERGY_CONTAINERS, Collections.singletonList(container));
+        //The item is now filled return it for convenience
+        return toFill;
     }
 
     @Nullable
-    @Deprecated(forRemoval = true)
-    public static EnergyStorage getEnergyStorage(ItemStack stack) {
+    public static IEnergyContainer getEnergyContainer(ItemStack stack, int container) {
+        return getEnergyContainer(stack, ContainerItemContext.withConstant(stack), container);
+    }
+
+    @Nullable
+    public static IEnergyContainer getEnergyContainer(ItemStack stack, ContainerItemContext context, int container) {
         if (!stack.isEmpty()) {
-            EnergyStorage energyStorage = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
-            if (energyStorage != null) {
-                return energyStorage;
+            IStrictEnergyHandler energyHandlerItem = context.find(Capabilities.STRICT_ENERGY_ITEM);
+            if (energyHandlerItem instanceof IMekanismStrictEnergyHandler energyHandler) {
+                return energyHandler.getEnergyContainer(container, null);
             }
         }
         return null;
     }
 
     public static double getEnergyRatio(ItemStack stack) {
-        EnergyStorage container = getEnergyStorage(stack);
+        IEnergyContainer container = getEnergyContainer(stack, 0);
         double ratio = 0.0D;
         if (container != null) {
-            ratio = (double) container.getAmount() / container.getCapacity();
+            ratio = container.getEnergy().divideToLevel(container.getMaxEnergy());
         }
         return ratio;
     }
@@ -321,9 +323,12 @@ public class StorageUtils {
 
     private static double getEnergyDurabilityForDisplay(ItemStack stack) {
         double bestRatio = 0;
-        EnergyStorage energyHandlerItem = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
+        IStrictEnergyHandler energyHandlerItem = ContainerItemContext.withConstant(stack).find(Capabilities.STRICT_ENERGY_ITEM);
         if (energyHandlerItem != null) {
-            bestRatio = Math.max(bestRatio, (double) energyHandlerItem.getAmount() / energyHandlerItem.getCapacity());
+            int containers = energyHandlerItem.getEnergyContainerCount();
+            for (int container = 0; container < containers; container++) {
+                bestRatio = Math.max(bestRatio, energyHandlerItem.getEnergy(container).divideToLevel(energyHandlerItem.getMaxEnergy(container)));
+            }
         }
         return 1 - bestRatio;
     }
@@ -410,7 +415,7 @@ public class StorageUtils {
         for (int i = 0; i < toAdd.size(); i++) {
             IEnergyContainer container = containers.get(i);
             IEnergyContainer mergeContainer = toAdd.get(i);
-            container.setEnergy(container.getEnergy() + mergeContainer.getEnergy());
+            container.setEnergy(container.getEnergy().add(mergeContainer.getEnergy()));
         }
     }
 

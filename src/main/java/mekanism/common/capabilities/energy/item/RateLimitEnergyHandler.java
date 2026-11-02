@@ -4,6 +4,8 @@ import mekanism.api.AutomationType;
 import mekanism.api.IContentsListener;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.common.capabilities.energy.BasicEnergyContainer;
 import mekanism.common.capabilities.energy.VariableCapacityEnergyContainer;
 import mekanism.common.tier.EnergyCubeTier;
@@ -16,7 +18,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
-import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
 @NothingNullByDefault
@@ -27,11 +28,11 @@ public class RateLimitEnergyHandler extends ItemStackEnergyHandler {
         return new RateLimitEnergyHandler(handler -> new EnergyCubeRateLimitEnergyContainer(tier, handler));
     }
 
-    public static RateLimitEnergyHandler create(LongSupplier capacity, Predicate<@NotNull AutomationType> canExtract, Predicate<@NotNull AutomationType> canInsert) {
-        return create(() -> (long) (capacity.getAsLong() * 0.005), capacity, canExtract, canInsert);
+    public static RateLimitEnergyHandler create(FloatingLongSupplier capacity, Predicate<@NotNull AutomationType> canExtract, Predicate<@NotNull AutomationType> canInsert) {
+        return create(() -> (capacity.get().multiply(0.005)), capacity, canExtract, canInsert);
     }
 
-    public static RateLimitEnergyHandler create(LongSupplier rate, LongSupplier capacity, Predicate<@NotNull AutomationType> canExtract,
+    public static RateLimitEnergyHandler create(FloatingLongSupplier rate, FloatingLongSupplier capacity, Predicate<@NotNull AutomationType> canExtract,
                                                 Predicate<@NotNull AutomationType> canInsert) {
         Objects.requireNonNull(rate, "Rate supplier cannot be null");
         Objects.requireNonNull(capacity, "Capacity supplier cannot be null");
@@ -47,22 +48,22 @@ public class RateLimitEnergyHandler extends ItemStackEnergyHandler {
     }
 
     @Override
-    public long getEnergy() {
-        return energyContainer.getAmount();
+    public FloatingLong getEnergy() {
+        return energyContainer.getEnergy();
     }
 
     @Override
-    public void setEnergy(long energy, TransactionContext t) {
+    public void setEnergy(FloatingLong energy) {
         energyContainer.setEnergy(energy);
     }
 
     @Override
-    public long getMaxEnergy() {
+    public FloatingLong getMaxEnergy() {
         return energyContainer.getMaxEnergy();
     }
 
     @Override
-    public long getCapacity() {
+    public FloatingLong getCapacity() {
         return energyContainer.getCapacity();
     }
 
@@ -73,18 +74,18 @@ public class RateLimitEnergyHandler extends ItemStackEnergyHandler {
 
     private static class RateLimitEnergyContainer extends VariableCapacityEnergyContainer {
 
-        private final LongSupplier rate;
+        private final FloatingLongSupplier rate;
 
-        private RateLimitEnergyContainer(LongSupplier rate, LongSupplier capacity, Predicate<@NotNull AutomationType> canExtract,
+        private RateLimitEnergyContainer(FloatingLongSupplier rate, FloatingLongSupplier capacity, Predicate<@NotNull AutomationType> canExtract,
               Predicate<@NotNull AutomationType> canInsert, @Nullable IContentsListener listener) {
             super(capacity, canExtract, canInsert, listener);
             this.rate = rate;
         }
 
         @Override
-        protected long getRate(@Nullable AutomationType automationType) {
+        protected FloatingLong getRate(@Nullable AutomationType automationType) {
             //Allow unknown or manual interaction to bypass rate limit for the item
-            return automationType == null || automationType == AutomationType.MANUAL ? super.getRate(automationType) : rate.getAsLong();
+            return automationType == null || automationType == AutomationType.MANUAL ? super.getRate(automationType) : rate.get();
         }
     }
 
@@ -98,10 +99,10 @@ public class RateLimitEnergyHandler extends ItemStackEnergyHandler {
         }
 
         @Override
-        public long insert(long amount, TransactionContext t) {
-            long inserted;
-            try(Transaction t2=Transaction.openOuter()) {
-                inserted = super.insert(amount, t2);
+        public FloatingLong insert(FloatingLong amount, TransactionContext t, AutomationType automationType) {
+            FloatingLong inserted;
+            try(Transaction t2=Transaction.openNested(t)) {
+                inserted = super.insert(amount, t2, automationType);
                 if(!isCreative) {
                     t2.commit();
                 }
@@ -110,10 +111,10 @@ public class RateLimitEnergyHandler extends ItemStackEnergyHandler {
         }
 
         @Override
-        public long extract(long amount, TransactionContext t) {
-            long extracted;
-            try(Transaction t2=Transaction.openOuter()) {
-                extracted = super.extract(amount, t2);
+        public FloatingLong extract(FloatingLong amount, TransactionContext t, AutomationType automationType) {
+            FloatingLong extracted;
+            try(Transaction t2=Transaction.openNested(t)) {
+                extracted = super.extract(amount, t2, automationType);
                 if(!isCreative) {
                     t2.commit();
                 }

@@ -26,7 +26,7 @@ public class TileEntityAdvancedSolarGenerator extends TileEntitySolarGenerator i
     }
 
     @Override
-    protected long getConfiguredMax() {
+    protected FloatingLong getConfiguredMax() {
         return MekanismGeneratorsConfig.generators.advancedSolarGeneration;
     }
 
@@ -50,7 +50,7 @@ public class TileEntityAdvancedSolarGenerator extends TileEntitySolarGenerator i
             }
             totalPeak += solarChecks[i].getPeakMultiplier();
         }
-        updateMaxOutputRaw((long) (getConfiguredMax() * (totalPeak / 9)));
+        updateMaxOutputRaw(getConfiguredMax().multiply(totalPeak / 9));
     }
 
     @Override
@@ -75,11 +75,11 @@ public class TileEntityAdvancedSolarGenerator extends TileEntitySolarGenerator i
     }
 
     @Override
-    public long getProduction() {
+    public FloatingLong getProduction() {
         if (level == null || solarCheck == null) {
             //Note: We assume if solarCheck is null then solarChecks will be filled with null, and if it isn't
             // then it won't be as they get initialized at the same time
-            return 0;
+            return FloatingLong.ZERO;
         }
         float brightness = getBrightnessMultiplier(level);
         //Calculate the generation multiplier of all the solar panels together
@@ -91,7 +91,7 @@ public class TileEntityAdvancedSolarGenerator extends TileEntitySolarGenerator i
         }
         generationMultiplier /= solarChecks.length + 1;
         //Production is a function of the peak possible output in this biome and sun's current brightness
-        return (long) (getConfiguredMax() * brightness * generationMultiplier);
+        return getConfiguredMax().multiply(brightness * generationMultiplier);
     }
 
     private static class AdvancedSolarCheck extends SolarCheck {

@@ -1,6 +1,7 @@
 package mekanism.common.tile.prefab;
 
 import mekanism.api.IContentsListener;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.providers.IBlockProvider;
 import mekanism.api.recipes.ItemStackToItemStackRecipe;
 import mekanism.api.recipes.cache.CachedRecipe;
@@ -135,8 +136,8 @@ public abstract class TileEntityElectricMachine extends TileEntityProgressMachin
 
     //Methods relating to IComputerTile
     @ComputerMethod(methodDescription = ComputerConstants.DESCRIPTION_GET_ENERGY_USAGE)
-    long getEnergyUsage() {
-        return getActive() ? energyContainer.getEnergyPerTick() : 0;
+    FloatingLong getEnergyUsage() {
+        return getActive() ? energyContainer.getEnergyPerTick() : FloatingLong.ZERO;
     }
     //End methods IComputerTile
 }

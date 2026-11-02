@@ -52,7 +52,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -220,7 +219,7 @@ public class TileEntityFormulaicAssemblicator extends TileEntityConfigurableMach
             nextMode();
         }
 
-        long clientEnergyUsed = 0;
+        FloatingLong clientEnergyUsed = FloatingLong.ZERO;
         if (autoMode && formula != null && ((getControlType() == RedstoneControl.PULSE && pulseOperations > 0) || MekanismUtils.canFunction(this))) {
             boolean canOperate = true;
             if (!isRecipe) {
@@ -238,7 +237,7 @@ public class TileEntityFormulaicAssemblicator extends TileEntityConfigurableMach
                 } else {
                     long energyPerTick = energyContainer.getEnergyPerTick();
                     try(Transaction t = Transaction.openOuter()) {
-                        if (energyContainer.extract(energyPerTick, t) == energyPerTick) {
+                        if (energyContainer.extract(energyPerTick, t, AutomationType.INTERNAL).equals(energyPerTick)) {
                             t.commit();
                             clientEnergyUsed = energyPerTick;
                             operatingTicks++;
@@ -251,7 +250,7 @@ public class TileEntityFormulaicAssemblicator extends TileEntityConfigurableMach
         } else {
             operatingTicks = 0;
         }
-        usedEnergy = clientEnergyUsed != 0;
+        usedEnergy = !clientEnergyUsed.isZero();
     }
 
     private void checkFormula() {

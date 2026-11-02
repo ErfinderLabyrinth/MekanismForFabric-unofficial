@@ -1,8 +1,8 @@
 package mekanism.generators.common.tile.fusion;
 
 import mekanism.api.chemical.gas.Gas;
-import mekanism.common.capabilities.Capabilities;
-import mekanism.common.integration.energy.EnergyCompatUtils;
+import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.common.tile.base.SubstanceType;
 import mekanism.generators.common.content.fusion.FusionReactorMultiblockData;
 import mekanism.generators.common.registries.GeneratorsBlocks;
@@ -12,7 +12,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
+
+import java.util.List;
 
 public class TileEntityFusionReactorController extends TileEntityFusionReactorBlock {
 
@@ -31,8 +32,8 @@ public class TileEntityFusionReactorController extends TileEntityFusionReactorBl
     }
 
     @Override
-    public EnergyStorage getEnergyContainer(@Nullable Direction side) {
-        return EnergyStorage.EMPTY;
+    public List<IEnergyContainer> getEnergyContainers(@Nullable Direction side) {
+        return List.of();
     }
 
     @Override

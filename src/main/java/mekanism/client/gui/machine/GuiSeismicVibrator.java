@@ -32,10 +32,10 @@ public class GuiSeismicVibrator extends GuiMekanismTile<TileEntitySeismicVibrato
               MekanismLang.CHUNK.translate(SectionPos.blockToSectionCoord(tile.getBlockPos().getX()), SectionPos.blockToSectionCoord(tile.getBlockPos().getZ()))
         )));
         addRenderableWidget(new GuiVerticalPowerBar(this, tile.getEnergyContainer(), 164, 15))
-              .warning(WarningType.NOT_ENOUGH_ENERGY, () -> {
-                  MachineEnergyContainer<TileEntitySeismicVibrator> energyContainer = tile.getEnergyContainer();
-                  return energyContainer.getEnergyPerTick() > energyContainer.getEnergy();
-              });
+                .warning(WarningType.NOT_ENOUGH_ENERGY, () -> {
+                    MachineEnergyContainer<TileEntitySeismicVibrator> energyContainer = tile.getEnergyContainer();
+                    return energyContainer.getEnergyPerTick().greaterThan(energyContainer.getEnergy());
+                });
         addRenderableWidget(new GuiEnergyTab(this, tile.getEnergyContainer(), tile::getActive));
     }
 

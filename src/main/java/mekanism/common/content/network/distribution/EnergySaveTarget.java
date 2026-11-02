@@ -2,14 +2,13 @@ package mekanism.common.content.network.distribution;
 
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.lib.distribution.SplitInfo;
 import mekanism.common.lib.distribution.Target;
-import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.Collection;
 
-public class EnergySaveTarget extends Target<EnergySaveTarget.SaveHandler, Long, Long> {
+public class EnergySaveTarget extends Target<EnergySaveTarget.SaveHandler, FloatingLong, FloatingLong> {
 
     public EnergySaveTarget() {
     }
@@ -23,12 +22,12 @@ public class EnergySaveTarget extends Target<EnergySaveTarget.SaveHandler, Long,
     }
 
     @Override
-    protected void acceptAmount(EnergySaveTarget.SaveHandler handler, SplitInfo<Long> splitInfo, Long amount) {
+    protected void acceptAmount(EnergySaveTarget.SaveHandler handler, SplitInfo<FloatingLong> splitInfo, FloatingLong amount) {
         handler.acceptAmount(splitInfo, amount);
     }
 
     @Override
-    protected Long simulate(EnergySaveTarget.SaveHandler handler, Long energyToSend) {
+    protected FloatingLong simulate(EnergySaveTarget.SaveHandler handler, FloatingLong energyToSend) {
         return handler.simulate(energyToSend);
     }
 
@@ -38,49 +37,32 @@ public class EnergySaveTarget extends Target<EnergySaveTarget.SaveHandler, Long,
         }
     }
 
-    public void addDelegate(EnergyStorage delegate) {
+    public void addDelegate(IEnergyContainer delegate) {
         this.addHandler(new SaveHandler(delegate));
     }
 
     @NothingNullByDefault
     public static class SaveHandler {
 
-        private final EnergyStorage delegate;
-        private Long currentStored = 0L;
+        private final IEnergyContainer delegate;
+        private FloatingLong currentStored = FloatingLong.ZERO;
 
-        public SaveHandler(EnergyStorage delegate) {
+        public SaveHandler(IEnergyContainer delegate) {
             this.delegate = delegate;
         }
 
-        protected void acceptAmount(SplitInfo<Long> splitInfo, Long amount) {
-            amount = Long.min(amount, delegate.getCapacity() - currentStored);
-            currentStored = Math.addExact(currentStored.longValue(), amount);
+        protected void acceptAmount(SplitInfo<FloatingLong> splitInfo, FloatingLong amount) {
+            amount = amount.min(delegate.getMaxEnergy().subtract(currentStored));
+            currentStored = currentStored.plusEqual(amount);
             splitInfo.send(amount);
         }
 
-        protected Long simulate(Long energyToSend) {
-            return Long.min(energyToSend, delegate.getCapacity() - currentStored);
+        protected FloatingLong simulate(FloatingLong energyToSend) {
+            return energyToSend.copy().min(delegate.getMaxEnergy().subtract(currentStored));
         }
 
         protected void save() {
-            if (delegate instanceof IEnergyContainer energyContainer) {
-                try(Transaction t=Transaction.openOuter()) {
-                    energyContainer.setEnergy(currentStored.longValue(), t);
-                    t.commit();
-                }
-            }
-            long dif = currentStored.longValue() - delegate.getAmount();
-            if (dif > 0) {
-                try(Transaction t=Transaction.openOuter()) {
-                    delegate.insert(dif, t);
-                    t.commit();
-                }
-            }else if(dif < 0) {
-                try(Transaction t=Transaction.openOuter()) {
-                    delegate.extract(-dif, t);
-                    t.commit();
-                }
-            }
+            delegate.setEnergy(currentStored);
         }
     }
 }

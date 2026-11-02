@@ -26,14 +26,14 @@ public class GeneratorsConfig extends BaseMekanismConfig {
 
     private static final long BASE_MAX_WATER = 1_000 * FluidConstants.BUCKET;
 
-    public long advancedSolarGeneration = 300;
+    public FloatingLong advancedSolarGeneration = FloatingLong.createConst(300);
 
     public long bioGeneration = 350;
     public long bioTankCapacity = 24 * FluidConstants.BUCKET;
 
-    public double heatGeneration = 200;
-    public double heatGenerationLava = 30;
-    public double heatGenerationNether = 100;
+    public FloatingLong heatGeneration = FloatingLong.createConst(200);
+    public FloatingLong heatGenerationLava = FloatingLong.createConst(30);
+    public FloatingLong heatGenerationNether = FloatingLong.createConst(100);
     public long heatTankCapacity = 24 * FluidConstants.BUCKET;
     public int heatGenerationFluidRate = 10;
 
@@ -41,17 +41,17 @@ public class GeneratorsConfig extends BaseMekanismConfig {
     public int ethyleneBurnTicks = 40;
     public long ethyleneDensityMultiplier = 40;
 
-    public long solarGeneration = 50;
+    public FloatingLong solarGeneration = FloatingLong.createConst(50);
     public int turbineBladesPerCoil = 4;
     public double turbineVentGasFlow = 32_000D;
     public double turbineDisperserGasFlow = 1_280D;
-    public long turbineEnergyCapacityPerVolume = 16_000_000L;
+    public FloatingLong turbineEnergyCapacityPerVolume = FloatingLong.createConst(16_000_000L);
     public long turbineGasPerTank = 64L * FluidConstants.BUCKET;
     public int condenserRate = 64_000;
 
     public double energyPerFusionFuel = 10_000_000;
-    public long windGenerationMin = 60;
-    public long windGenerationMax = 480;
+    public FloatingLong windGenerationMin = FloatingLong.createConst(60);
+    public FloatingLong windGenerationMax = FloatingLong.createConst(480);
     public int windGenerationMinY = 24;
     public int windGenerationMaxY = DimensionType.MAX_Y;
     public List<ResourceLocation> windGenerationDimBlacklist = new ArrayList<>();
@@ -77,7 +77,7 @@ public class GeneratorsConfig extends BaseMekanismConfig {
     public double fusionCasingThermalConductivity = 0.1D;
     public double fusionWaterHeatingRatio = 0.3D;
     public long fusionFuelCapacity = FluidConstants.BUCKET;
-    public long fusionEnergyCapacity = 1_000_000_000;
+    public FloatingLong fusionEnergyCapacity = FloatingLong.create(1_000_000_000);
     public long fusionWaterPerInjection = 1_000 * FluidConstants.BUCKET;
     public long fusionSteamPerInjection = 100L * BASE_MAX_WATER;
 

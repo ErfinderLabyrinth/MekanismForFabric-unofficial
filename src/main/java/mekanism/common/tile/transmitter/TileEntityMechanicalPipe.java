@@ -26,7 +26,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collections;
 import java.util.List;
 
 public class TileEntityMechanicalPipe extends TileEntityTransmitter implements IComputerTile, SidedStorageBlockEntity {

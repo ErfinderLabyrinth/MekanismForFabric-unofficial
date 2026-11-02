@@ -1,47 +1,48 @@
 package mekanism.common.config;
 
 import me.shedaniel.autoconfig.annotation.Config;
+import mekanism.api.math.FloatingLong;
 
 @Config(name = "usage")
 public class UsageConfig extends BaseMekanismConfig {
 
 //    private static final String TELEPORTER_CATEGORY = "teleporter";
 
-    public long enrichmentChamber = 50;
-    public long osmiumCompressor = 100;
-    public long combiner = 50;
-    public long crusher = 50;
-    public long metallurgicInfuser = 50;
-    public long purificationChamber = 200;
-    public long energizedSmelter = 50;
-    public long digitalMiner = 1_000;
-    public long electricPump = 100;
-    public long chargePad = 1_024_000;
-    public long rotaryCondensentrator = 50;
-    public long oxidationChamber = 200;
-    public long chemicalInfuser = 200;
-    public long chemicalInjectionChamber = 400;
-    public long precisionSawmill = 50;
-    public long chemicalDissolutionChamber = 400;
-    public long chemicalWasher = 200;
-    public long chemicalCrystallizer = 400;
-    public long seismicVibrator = 50;
-    public long pressurizedReactionBase = 5;
-    public long fluidicPlenisher = 100;
-    public long laser = 10_000;
-    public long formulaicAssemblicator = 100;
-    public long modificationStation = 100;
-    public long isotopicCentrifuge = 200;
-    public long nutritionalLiquifier = 200;
-    public long antiprotonicNucleosynthesizer = 100_000;
-    public long pigmentExtractor = 200;
-    public long pigmentMixer = 200;
-    public long paintingMachine = 100;
-    public long dimensionalStabilizer = 5_000;
+    public FloatingLong enrichmentChamber = FloatingLong.createConst(50);
+    public FloatingLong osmiumCompressor = FloatingLong.createConst(100);
+    public FloatingLong combiner = FloatingLong.createConst(50);
+    public FloatingLong crusher = FloatingLong.createConst(50);
+    public FloatingLong metallurgicInfuser = FloatingLong.createConst(50);
+    public FloatingLong purificationChamber = FloatingLong.createConst(200);
+    public FloatingLong energizedSmelter = FloatingLong.createConst(50);
+    public FloatingLong digitalMiner = FloatingLong.createConst(1_000);
+    public FloatingLong electricPump = FloatingLong.createConst(100);
+    public FloatingLong chargePad = FloatingLong.createConst(1_024_000);
+    public FloatingLong rotaryCondensentrator = FloatingLong.createConst(50);
+    public FloatingLong oxidationChamber = FloatingLong.createConst(200);
+    public FloatingLong chemicalInfuser = FloatingLong.createConst(200);
+    public FloatingLong chemicalInjectionChamber = FloatingLong.createConst(400);
+    public FloatingLong precisionSawmill = FloatingLong.createConst(50);
+    public FloatingLong chemicalDissolutionChamber = FloatingLong.createConst(400);
+    public FloatingLong chemicalWasher = FloatingLong.createConst(200);
+    public FloatingLong chemicalCrystallizer = FloatingLong.createConst(400);
+    public FloatingLong seismicVibrator = FloatingLong.createConst(50);
+    public FloatingLong pressurizedReactionBase = FloatingLong.createConst(5);
+    public FloatingLong fluidicPlenisher = FloatingLong.createConst(100);
+    public FloatingLong laser = FloatingLong.createConst(10_000);
+    public FloatingLong formulaicAssemblicator = FloatingLong.createConst(100);
+    public FloatingLong modificationStation = FloatingLong.createConst(100);
+    public FloatingLong isotopicCentrifuge = FloatingLong.createConst(200);
+    public FloatingLong nutritionalLiquifier = FloatingLong.createConst(200);
+    public FloatingLong antiprotonicNucleosynthesizer = FloatingLong.createConst(100_000);
+    public FloatingLong pigmentExtractor = FloatingLong.createConst(200);
+    public FloatingLong pigmentMixer = FloatingLong.createConst(200);
+    public FloatingLong paintingMachine = FloatingLong.createConst(100);
+    public FloatingLong dimensionalStabilizer = FloatingLong.createConst(5_000);
 
-    public long teleporterBase = 1_000;
-    public long teleporterDistance = 10;
-    public long teleporterDimensionPenalty = 10_000;
+    public FloatingLong teleporterBase = FloatingLong.createConst(1_000);
+    public FloatingLong teleporterDistance = FloatingLong.createConst(10);
+    public FloatingLong teleporterDimensionPenalty = FloatingLong.createConst(10_000);
 
     UsageConfig() {
 //        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();

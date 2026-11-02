@@ -1,6 +1,7 @@
 package mekanism.common.config;
 
 import me.shedaniel.autoconfig.annotation.Config;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.item.gear.ItemMekaSuitArmor;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterials;
@@ -29,8 +30,8 @@ public class GearConfig extends BaseMekanismConfig {
     private static final String MEKASUIT_DAMAGE_CATEGORY = "damage_absorption";
 */
     //Atomic Disassembler
-    public long disassemblerEnergyUsage = 10;
-    public long disassemblerEnergyUsageWeapon = 2_000;
+    public FloatingLong disassemblerEnergyUsage = FloatingLong.createConst(10);
+    public FloatingLong disassemblerEnergyUsageWeapon = FloatingLong.createConst(2_000);
     public int disassemblerMiningCount = 128;
     public boolean disassemblerSlowMode = true;
     public boolean disassemblerFastMode = true;
@@ -38,30 +39,30 @@ public class GearConfig extends BaseMekanismConfig {
     public int disassemblerMinDamage = 4;
     public int disassemblerMaxDamage = 20;
     public double disassemblerAttackSpeed = -2.4;
-    public long disassemblerMaxEnergy = 1_000_000;
-    public long disassemblerChargeRate = 5_000;
+    public FloatingLong disassemblerMaxEnergy = FloatingLong.createConst(1_000_000);
+    public FloatingLong disassemblerChargeRate = FloatingLong.createConst(5_000);
     //Configurator
-    public long configuratorMaxEnergy = 60_000;
-    public long configuratorChargeRate = 300;
-    public long configuratorEnergyPerConfigure = 400;
-    public long configuratorEnergyPerItem = 8;
+    public FloatingLong configuratorMaxEnergy = FloatingLong.createConst(60_000);
+    public FloatingLong configuratorChargeRate = FloatingLong.createConst(300);
+    public FloatingLong configuratorEnergyPerConfigure = FloatingLong.createConst(400);
+    public FloatingLong configuratorEnergyPerItem = FloatingLong.createConst(8);
     //Electric Bow
-    public long electricBowMaxEnergy = 120_000;
-    public long electricBowChargeRate = 600;
-    public long electricBowEnergyUsage = 120;
-    public long electricBowEnergyUsageFire = 1_200;
+    public FloatingLong electricBowMaxEnergy = FloatingLong.createConst(120_000);
+    public FloatingLong electricBowChargeRate = FloatingLong.createConst(600);
+    public FloatingLong electricBowEnergyUsage = FloatingLong.createConst(120);
+    public FloatingLong electricBowEnergyUsageFire = FloatingLong.createConst(1_200);
     //Energy Tablet
-    public long tabletMaxEnergy = 1_000_000;
-    public long tabletChargeRate = 5_000;
+    public FloatingLong tabletMaxEnergy = FloatingLong.createConst(1_000_000);
+    public FloatingLong tabletChargeRate = FloatingLong.createConst(5_000);
     //Flamethrower
     public long flamethrowerMaxGas = 24_000 * 81;
     public long flamethrowerFillRate = 16 * 81;
     public boolean flamethrowerDestroyItems = true;
     //Free runner
-    public long freeRunnerFallEnergyCost = 50;
+    public FloatingLong freeRunnerFallEnergyCost = FloatingLong.createConst(50);
     public float freeRunnerFallDamageRatio = 1F;
-    public long freeRunnerMaxEnergy = 64_000;
-    public long freeRunnerChargeRate = 320;
+    public FloatingLong freeRunnerMaxEnergy = FloatingLong.createConst(64_000);
+    public FloatingLong freeRunnerChargeRate = FloatingLong.createConst(320);
     //Armored Free Runner
     public int armoredFreeRunnerArmor = 3;
     public float armoredFreeRunnerToughness = 2F;
@@ -74,56 +75,56 @@ public class GearConfig extends BaseMekanismConfig {
     public float armoredJetpackToughness = 2F;
     public float armoredJetpackKnockbackResistance = 0F;
     //Portable Teleporter
-    public long portableTeleporterMaxEnergy = 1_000_000;
-    public long portableTeleporterChargeRate = 5_000;
+    public FloatingLong portableTeleporterMaxEnergy = FloatingLong.createConst(1_000_000);
+    public FloatingLong portableTeleporterChargeRate = FloatingLong.createConst(5_000);
     public int portableTeleporterDelay = 0;
     //Network Reader
-    public long networkReaderMaxEnergy = 60_000;
-    public long networkReaderChargeRate = 300;
-    public long networkReaderEnergyUsage = 400;
+    public FloatingLong networkReaderMaxEnergy = FloatingLong.createConst(60_000);
+    public FloatingLong networkReaderChargeRate = FloatingLong.createConst(300);
+    public FloatingLong networkReaderEnergyUsage = FloatingLong.createConst(400);
     //Scuba Tank
     public long scubaMaxGas = 24_000 * 81;
     public long scubaFillRate = 16 * 81;
     //Seismic Reader
-    public long seismicReaderMaxEnergy = 12_000;
-    public long seismicReaderChargeRate = 60;
-    public long seismicReaderEnergyUsage = 250;
+    public FloatingLong seismicReaderMaxEnergy = FloatingLong.createConst(12_000);
+    public FloatingLong seismicReaderChargeRate = FloatingLong.createConst(60);
+    public FloatingLong seismicReaderEnergyUsage = FloatingLong.createConst(250);
     //Canteen
     public int canteenMaxStorage = 64_000 * 81;
     public int canteenTransferRate = 128 * 81;
     //Meka-Tool
-    public long mekaToolEnergyUsageWeapon = 2_000;
-    public long mekaToolEnergyUsageTeleport = 1_000;
-    public long mekaToolEnergyUsage = 10;
-    public long mekaToolEnergyUsageSilk = 100;
+    public FloatingLong mekaToolEnergyUsageWeapon = FloatingLong.createConst(2_000);
+    public FloatingLong mekaToolEnergyUsageTeleport = FloatingLong.createConst(1_000);
+    public FloatingLong mekaToolEnergyUsage = FloatingLong.createConst(10);
+    public FloatingLong mekaToolEnergyUsageSilk = FloatingLong.createConst(100);
     public int mekaToolMaxTeleportReach = 100;
     public int mekaToolBaseDamage = 4;
     public double mekaToolAttackSpeed = -2.4;
     public float mekaToolBaseEfficiency = 4;
-    public long mekaToolBaseEnergyCapacity = 16_000_000;
-    public long mekaToolBaseChargeRate = 100_000;
-    public long mekaToolEnergyUsageHoe = 10;
-    public long mekaToolEnergyUsageShovel = 10;
-    public long mekaToolEnergyUsageAxe = 10;
-    public long mekaToolEnergyUsageShearEntity = 10;
+    public FloatingLong mekaToolBaseEnergyCapacity = FloatingLong.createConst(16_000_000);
+    public FloatingLong mekaToolBaseChargeRate = FloatingLong.createConst(100_000);
+    public FloatingLong mekaToolEnergyUsageHoe = FloatingLong.createConst(10);
+    public FloatingLong mekaToolEnergyUsageShovel = FloatingLong.createConst(10);
+    public FloatingLong mekaToolEnergyUsageAxe = FloatingLong.createConst(10);
+    public FloatingLong mekaToolEnergyUsageShearEntity = FloatingLong.createConst(10);
     public boolean mekaToolExtendedMining = true;
     //MekaSuit
-    public long mekaSuitBaseEnergyCapacity = 16_000_000;
-    public long mekaSuitBaseChargeRate = 100_000;
-    public long mekaSuitBaseJumpEnergyUsage = 1_000;
-    public long mekaSuitElytraEnergyUsage = 32_000;
-    public long mekaSuitEnergyUsagePotionTick = 40_000;
-    public long mekaSuitEnergyUsageMagicReduce = 1_000;
-    public long mekaSuitEnergyUsageFall = 50;
-    public long mekaSuitEnergyUsageSprintBoost = 100;
-    public long mekaSuitEnergyUsageGravitationalModulation = 1_000;
-    public long mekaSuitInventoryChargeRate = 10_000;
-    public long mekaSuitSolarRechargingRate = 500;
-    public long mekaSuitEnergyUsageVisionEnhancement = 500;
-    public long mekaSuitEnergyUsageHydrostaticRepulsion = 500;
-    public long mekaSuitEnergyUsageNutritionalInjection = 20_000;
-    public long mekaSuitEnergyUsageDamage = 100_000;
-    public long mekaSuitEnergyUsageItemAttraction = 250;
+    public FloatingLong mekaSuitBaseEnergyCapacity = FloatingLong.createConst(16_000_000);
+    public FloatingLong mekaSuitBaseChargeRate = FloatingLong.createConst(100_000);
+    public FloatingLong mekaSuitBaseJumpEnergyUsage = FloatingLong.createConst(1_000);
+    public FloatingLong mekaSuitElytraEnergyUsage = FloatingLong.createConst(32_000);
+    public FloatingLong mekaSuitEnergyUsagePotionTick = FloatingLong.createConst(40_000);
+    public FloatingLong mekaSuitEnergyUsageMagicReduce = FloatingLong.createConst(1_000);
+    public FloatingLong mekaSuitEnergyUsageFall = FloatingLong.createConst(50);
+    public FloatingLong mekaSuitEnergyUsageSprintBoost = FloatingLong.createConst(100);
+    public FloatingLong mekaSuitEnergyUsageGravitationalModulation = FloatingLong.createConst(1_000);
+    public FloatingLong mekaSuitInventoryChargeRate = FloatingLong.createConst(10_000);
+    public FloatingLong mekaSuitSolarRechargingRate = FloatingLong.createConst(500);
+    public FloatingLong mekaSuitEnergyUsageVisionEnhancement = FloatingLong.createConst(500);
+    public FloatingLong mekaSuitEnergyUsageHydrostaticRepulsion = FloatingLong.createConst(500);
+    public FloatingLong mekaSuitEnergyUsageNutritionalInjection = FloatingLong.createConst(20_000);
+    public FloatingLong mekaSuitEnergyUsageDamage = FloatingLong.createConst(100_000);
+    public FloatingLong mekaSuitEnergyUsageItemAttraction = FloatingLong.createConst(250);
     public boolean mekaSuitGravitationalVibrations = true;
     public int mekaSuitNutritionalMaxStorage = 128_000 * 81;
     public int mekaSuitNutritionalTransferRate = 256 * 81;

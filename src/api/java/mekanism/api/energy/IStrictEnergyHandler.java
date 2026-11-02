@@ -10,6 +10,42 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 @NothingNullByDefault
 //@AutoRegisterCapability //TODO
 public interface IStrictEnergyHandler {
+    IStrictEnergyHandler EMPTY = new IStrictEnergyHandler() {
+        @Override
+        public int getEnergyContainerCount() {
+            return 0;
+        }
+
+        @Override
+        public FloatingLong getEnergy(int container) {
+            return FloatingLong.ZERO;
+        }
+
+        @Override
+        public FloatingLong getMaxEnergy(int container) {
+            return FloatingLong.ZERO;
+        }
+
+        @Override
+        public FloatingLong getNeededEnergy(int container) {
+            return FloatingLong.ZERO;
+        }
+
+        @Override
+        public void setEnergy(int container, FloatingLong energy) {
+
+        }
+
+        @Override
+        public FloatingLong insertEnergy(int container, FloatingLong amount, TransactionContext t) {
+            return FloatingLong.ZERO;
+        }
+
+        @Override
+        public FloatingLong extractEnergy(int container, FloatingLong amount, TransactionContext t) {
+            return FloatingLong.ZERO;
+        }
+    };
 
     /**
      * Returns the number of energy storage units ("containers") available

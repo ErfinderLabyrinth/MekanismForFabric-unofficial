@@ -303,14 +303,19 @@ public abstract class BasicChemicalTank<CHEMICAL extends Chemical<CHEMICAL>, STA
 
     @Override
     public long extract(CHEMICAL resource, long maxAmount, TransactionContext transaction) {
+        return extract(resource, maxAmount, transaction, AutomationType.EXTERNAL);
+    }
+
+    @Override
+    public long extract(CHEMICAL resource, long maxAmount, TransactionContext transaction, AutomationType automationType) {
         updateSnapshots(transaction);
-        if (isEmpty() || maxAmount < 1 || !canExtract.test(stored.getType(), null)) {
+        if (isEmpty() || maxAmount < 1 || !canExtract.test(stored.getType(), automationType)) {
             //"Fail quick" if we don't can never extract from this tank, have a chemical stored, or the amount being requested is less than one
             return 0;
         }
         //Note: While we technically could just return the stack itself if we are removing all that we have, it would require a lot more checks
         // We also are limiting it by the rate this tank has
-        long size = Math.min(Math.min(getRate(null), getStored()), maxAmount);
+        long size = Math.min(Math.min(getRate(automationType), getStored()), maxAmount);
         if (size == 0) {
             return 0;
         }

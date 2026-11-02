@@ -1,5 +1,6 @@
 package mekanism.client.gui.item;
 
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.client.ClientTickHandler;
 import mekanism.client.gui.GuiMekanism;
 import mekanism.client.gui.element.bar.GuiBar.IBarInfoHandler;
@@ -14,13 +15,12 @@ import mekanism.common.MekanismLang;
 import mekanism.common.content.teleporter.TeleporterFrequency;
 import mekanism.common.inventory.container.item.PortableTeleporterContainer;
 import mekanism.common.lib.frequency.FrequencyType;
+import mekanism.common.util.StorageUtils;
 import mekanism.common.util.text.EnergyDisplay;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import org.jetbrains.annotations.NotNull;
-import team.reborn.energy.api.EnergyStorage;
 
 public class GuiPortableTeleporter extends GuiMekanism<PortableTeleporterContainer> implements IItemGuiFrequencySelector<TeleporterFrequency, PortableTeleporterContainer>,
       IGuiColorFrequencySelector<TeleporterFrequency> {
@@ -40,14 +40,14 @@ public class GuiPortableTeleporter extends GuiMekanism<PortableTeleporterContain
         addRenderableWidget(new GuiVerticalPowerBar(this, new IBarInfoHandler() {
             @Override
             public Component getTooltip() {
-                EnergyStorage container = ContainerItemContext.withConstant(menu.getStack()).find(EnergyStorage.ITEM);
+                IEnergyContainer container = StorageUtils.getEnergyContainer(menu.getStack(), 0);
                 return container == null ? EnergyDisplay.ZERO.getTextComponent() : EnergyDisplay.of(container).getTextComponent();
             }
 
             @Override
             public double getLevel() {
-                EnergyStorage container = ContainerItemContext.withConstant(menu.getStack()).find(EnergyStorage.ITEM);
-                return container == null ? 0 : (double) container.getAmount() / container.getCapacity();
+                IEnergyContainer container = StorageUtils.getEnergyContainer(menu.getStack(), 0);
+                return container == null ? 0 : container.getEnergy().divideToLevel(container.getMaxEnergy());
             }
         }, 158, 26));
         teleportButton = addRenderableWidget(new TranslationButton(this, 42, 147, 92, 20, MekanismLang.BUTTON_TELEPORT, () -> {

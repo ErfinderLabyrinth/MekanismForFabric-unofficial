@@ -1,5 +1,6 @@
 package mekanism.client.gui.machine;
 
+import mekanism.api.math.FloatingLong;
 import mekanism.client.MekanismClient;
 import mekanism.client.gui.GuiMekanismTile;
 import mekanism.client.gui.element.GuiInnerScreen;
@@ -67,7 +68,7 @@ public class GuiResistiveHeater extends GuiMekanismTile<TileEntityResistiveHeate
         if (!energyUsageField.getText().isEmpty()) {
             try {
                 MekanismClient.clientPacketHandler().sendToServer(new PacketGuiSetEnergy(GuiEnergyValue.ENERGY_USAGE, tile.getBlockPos(),
-                      MekanismUtils.convertToJoules(Long.parseLong(energyUsageField.getText()))));
+                      MekanismUtils.convertToJoules(FloatingLong.parseFloatingLong(energyUsageField.getText()))));
             } catch (NumberFormatException ignored) {
             }
             energyUsageField.setText("");

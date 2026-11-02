@@ -1,18 +1,18 @@
 package mekanism.client.render.hud;
 
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.math.FloatingLong;
 import mekanism.client.gui.GuiUtils;
 import mekanism.client.gui.element.bar.GuiBar;
 import mekanism.common.item.gear.ItemMekaSuitArmor;
 import mekanism.common.util.MekanismUtils;
 import mekanism.common.util.MekanismUtils.ResourceType;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import mekanism.common.util.StorageUtils;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import team.reborn.energy.api.EnergyStorage;
 
 public class MekaSuitEnergyLevel {
 
@@ -27,10 +27,10 @@ public class MekaSuitEnergyLevel {
             FloatingLong capacity = FloatingLong.ZERO, stored = FloatingLong.ZERO;
             for (ItemStack stack : gui.minecraft.player.getArmorSlots()) {
                 if (stack.getItem() instanceof ItemMekaSuitArmor) {
-                    EnergyStorage storage = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
-                    if (storage != null) {
-                        capacity = capacity.plusEqual(storage.getCapacity());
-                        stored = stored.plusEqual(storage.getAmount());
+                    IEnergyContainer container = StorageUtils.getEnergyContainer(stack, 0);
+                    if (container != null) {
+                        capacity = capacity.plusEqual(container.getMaxEnergy());
+                        stored = stored.plusEqual(container.getEnergy());
                     }
                 }
             }

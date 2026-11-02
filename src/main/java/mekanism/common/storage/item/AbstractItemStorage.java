@@ -1,6 +1,5 @@
 package mekanism.common.storage.item;
 
-import mekanism.api.AutomationType;
 import mekanism.api.DataHandlerUtils;
 import mekanism.api.NBTConstants;
 import mekanism.api.NBTSerializable;

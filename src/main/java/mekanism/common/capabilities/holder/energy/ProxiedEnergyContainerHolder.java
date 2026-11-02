@@ -5,7 +5,6 @@ import mekanism.common.capabilities.holder.ProxiedHolder;
 import net.minecraft.core.Direction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
 import java.util.function.Function;

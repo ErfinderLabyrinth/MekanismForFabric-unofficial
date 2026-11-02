@@ -3,10 +3,8 @@ package mekanism.api.energy;
 import mekanism.api.*;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.api.math.FloatingLong;
-import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.nbt.CompoundTag;
-import team.reborn.energy.api.EnergyStorage;
 
 @NothingNullByDefault
 public interface IEnergyContainer extends NBTSerializable<CompoundTag>, IContentsListener, EnergyStorage {
@@ -54,11 +52,9 @@ public interface IEnergyContainer extends NBTSerializable<CompoundTag>, IContent
      * Inserts energy into this {@link IEnergyContainer} and return the remainder. The {@link FloatingLong} <em>should not</em> be modified in this function!
      * </p>
      * Note: This behaviour is subtly different from
-     * {@link net.minecraftforge.fluids.capability.IFluidHandler#fill(net.minecraftforge.fluids.FluidStack,
-     * net.minecraftforge.fluids.capability.IFluidHandler.FluidAction)}
      *
      * @param amount         Energy to insert. This must not be modified by the container.
-     * @param action         The action to perform, either {@link Action#EXECUTE} or {@link Action#SIMULATE}
+     * @param transaction    The transaction to perform
      * @param automationType The method that this container is being interacted from.
      *
      * @return The remaining energy that was not inserted (if the entire amount is accepted, then return {@link FloatingLong#ZERO}). The returned {@link FloatingLong} can
@@ -68,55 +64,22 @@ public interface IEnergyContainer extends NBTSerializable<CompoundTag>, IContent
      * {@link #onContentsChanged()}. It is also recommended to override this if your internal {@link FloatingLong} is mutable so that a copy does not have to be made
      * every run.
      */
-//    @Deprecated(forRemoval = true)
-//    default FloatingLong insert(FloatingLong amount, TransactionContext t, AutomationType automationType) {
-//        if (amount.isZero()) {
-//            //"Fail quick" if the given amount is empty
-//            return amount;
-//        }
-//        long needed = getNeeded();
-//        if (needed == 0) {
-//            //Fail if we are a full container
-//            return amount;
-//        }
-//        FloatingLong toAdd = amount.min(FloatingLong.create(needed));
-//        if (!toAdd.isZero()) {
-//            //If we want to actually insert the energy, then update the current energy
-//            // Note: this also will mark that the contents changed
-//            setEnergy(getEnergy() + toAdd.getValue(), t);
-//        }
-//        return amount.subtract(toAdd);
-//    }
-//
-//    @Deprecated(forRemoval = true)
-//    default FloatingLong insert(FloatingLong amount, Action action, AutomationType automationType) {
-//        try(Transaction t = Transaction.openOuter()) {
-//            long remainder = insert(amount.getValue(), t);
-//            if(action.execute()) {
-//                t.commit();
-//            }
-//            return FloatingLong.create(remainder);
-//        }
-//    }
-
-    void updateSnapshots(TransactionContext t);
-
-    default long insert(long amount, TransactionContext t) {
-        updateSnapshots(t);
-        if (amount == 0) {
+    default FloatingLong insert(FloatingLong amount, TransactionContext transaction, AutomationType automationType) {
+        updateSnapshots(transaction);
+        if (amount.isZero()) {
             //"Fail quick" if the given amount is empty
             return 0;
         }
-        long needed = getNeeded();
-        if (needed == 0) {
+        FloatingLong needed = getNeeded();
+        if (needed.isZero()) {
             //Fail if we are a full container
-            return 0;
+            return FloatingLong.ZERO;
         }
-        long toAdd = Math.min(amount, needed);
+        FloatingLong toAdd = amount.min(needed);
 
         //If we want to actually insert the energy, then update the current energy
         // Note: this also will mark that the contents changed
-        setEnergy(getEnergy() + toAdd, t);
+        setEnergy(getEnergy().add(toAdd));
 
         return toAdd;
     }
@@ -129,7 +92,7 @@ public interface IEnergyContainer extends NBTSerializable<CompoundTag>, IContent
      *
      * @param amount         Amount of energy to extract (may be greater than the current stored amount or the container's capacity) This must not be modified by the
      *                       handler.
-     * @param action         The action to perform, either {@link Action#EXECUTE} or {@link Action#SIMULATE}
+     * @param transaction    The transaction to perform
      * @param automationType The method that this container is being interacted from.
      *
      * @return Energy extracted from the container, must be {@link FloatingLong#ZERO} if no energy can be extracted. The returned {@link FloatingLong} can be safely
@@ -139,40 +102,15 @@ public interface IEnergyContainer extends NBTSerializable<CompoundTag>, IContent
      * get updated make sure to call {@link #onContentsChanged()}. It is also recommended to override this if your internal {@link FloatingLong} is mutable so that a copy
      * does not have to be made every run.
      */
-    @Deprecated(forRemoval = true)
-    default FloatingLong extract(FloatingLong amount, TransactionContext t, AutomationType automationType) {
+    default FloatingLong extract(FloatingLong amount, TransactionContext transaction, AutomationType automationType) {
+        updateSnapshots(transaction);
         if (isEmpty() || amount.isZero()) {
             return FloatingLong.ZERO;
         }
-        long ret = Math.min(getEnergy(), amount.longValue());
-        if (ret != 0) {
+        FloatingLong ret = getEnergy().min(amount);
+        if (!ret.isZero()) {
             // Note: this also will mark that the contents changed
-            setEnergy(getEnergy() - ret, t);
-        }
-        return FloatingLong.create(ret);
-    }
-
-    @Deprecated(forRemoval = true)
-    default FloatingLong extract(FloatingLong amount, Action action, AutomationType automationType) {
-        try(Transaction t = Transaction.openOuter()) {
-            long extracted = extract(amount.longValue(), t);
-            if(action.execute()) {
-                t.commit();
-            }
-            return FloatingLong.create(extracted);
-        }
-    }
-
-    @Override
-    default long extract(long amount, TransactionContext transaction) {
-        updateSnapshots(transaction);
-        if (isEmpty() || amount == 0) {
-            return 0;
-        }
-        long ret = Math.min(getEnergy(), amount);
-        if (ret != 0) {
-            // Note: this also will mark that the contents changed
-            setEnergy(getEnergy() - ret, transaction);
+            setEnergy(getEnergy().subtract(ret));
         }
         return ret;
     }
@@ -191,10 +129,9 @@ public interface IEnergyContainer extends NBTSerializable<CompoundTag>, IContent
      *
      * @return The maximum amount of energy allowed in this {@link IEnergyContainer}.
      */
-    long getMaxEnergy();
+    FloatingLong getMaxEnergy();
 
-    @Override
-    default long getCapacity() {
+    default FloatingLong getCapacity() {
         return getMaxEnergy();
     }
 
@@ -204,7 +141,7 @@ public interface IEnergyContainer extends NBTSerializable<CompoundTag>, IContent
      * @return True if the container is empty, false otherwise.
      */
     default boolean isEmpty() {
-        return getEnergy() == 0;
+        return getEnergy().isZero();
     }
 
     /**

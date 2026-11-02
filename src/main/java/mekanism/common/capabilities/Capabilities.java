@@ -12,15 +12,15 @@ import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.heat.IHeatHandler;
 import mekanism.api.radiation.capability.IRadiationEntity;
 import mekanism.common.Mekanism;
-import mekanism.common.capabilities.heat.ITileHeatHandler;
 import mekanism.common.capabilities.merged.IMergedHandler;
 import mekanism.common.lib.radiation.capability.DefaultRadiationEntity;
 import mekanism.common.storage.item.ItemStorageHandler;
+import mekanism.common.tile.base.TileEntityMekanism;
 import mekanism.common.tile.interfaces.chemical.IGasTile;
 import mekanism.common.tile.interfaces.chemical.IInfusionTile;
 import mekanism.common.tile.interfaces.chemical.IPigmentTile;
 import mekanism.common.tile.interfaces.chemical.ISlurryTile;
-import mekanism.common.tile.transmitter.TileEntityThermodynamicConductor;
+import mekanism.common.tile.transmitter.TileEntityUniversalCable;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.lookup.v1.block.BlockApiLookup;
 import net.fabricmc.fabric.api.lookup.v1.item.ItemApiLookup;
@@ -54,9 +54,7 @@ public class Capabilities {
     public static final BlockApiLookup<IHeatHandler, Direction> HEAT_HANDLER_BLOCK = BlockApiLookup.get(new ResourceLocation(Mekanism.MODID, "heat_handler"), IHeatHandler.class, Direction.class);
 
 //    public static final Capability<IStrictEnergyHandler> STRICT_ENERGY = CapabilityManager.get(new CapabilityToken<>() {});
-    @Deprecated
     public static final ItemApiLookup<IStrictEnergyHandler, ContainerItemContext> STRICT_ENERGY_ITEM = ItemApiLookup.get(new ResourceLocation(Mekanism.MODID, "strict_energy"), IStrictEnergyHandler.class, ContainerItemContext.class);
-    @Deprecated
     public static final BlockApiLookup<IStrictEnergyHandler, Direction> STRICT_ENERGY_BLOCK = BlockApiLookup.get(new ResourceLocation(Mekanism.MODID, "strict_energy"), IStrictEnergyHandler.class, Direction.class);
 
 //    public static final Capability<IConfigurable> CONFIGURABLE = CapabilityManager.get(new CapabilityToken<>() {});
@@ -139,6 +137,24 @@ public class Capabilities {
             if (blockEntity instanceof IHeatHandler mergedHandler) return mergedHandler;
             //if (blockEntity instanceof ITileHeatHandler heatTile) return heatTile.getAdjacent(direction);
             //if (blockEntity instanceof TileEntityThermodynamicConductor thermodynamicConductor) return thermodynamicConductor.getHeatCapacitors(direction);
+            return null;
+        });
+
+        STRICT_ENERGY_BLOCK.registerFallback((level, blockPos, blockState, blockEntity, direction) -> {
+            if (blockEntity instanceof TileEntityMekanism tileEntityMekanism) {
+                if (tileEntityMekanism.canHandleEnergy()) {
+                    return tileEntityMekanism;
+                }
+            }else if (blockEntity instanceof TileEntityUniversalCable universalCable) {
+                return universalCable;
+            }
+            return null;
+        });
+
+        STRICT_ENERGY_ITEM.registerFallback((stack, context) -> {
+            if(stack.getItem() instanceof ItemStorageHandler itemStorageHandler) {
+                return itemStorageHandler.getEnergyStorage(context);
+            }
             return null;
         });
     }

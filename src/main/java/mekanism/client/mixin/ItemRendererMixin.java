@@ -8,7 +8,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import mekanism.client.RobitSpriteUploader;
 import mekanism.client.mixinhelper.CustomPerspectiveModels;
 import mekanism.client.model.robit.RobitModelDataBakedModel;
-import mekanism.client.model.seperate_transforms.SeperateTransformsBakedModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.ItemRenderer;

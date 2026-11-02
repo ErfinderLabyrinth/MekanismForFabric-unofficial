@@ -6,6 +6,8 @@ import java.util.Optional;
 import mekanism.api.*;
 import mekanism.api.heat.HeatAPI.HeatTransfer;
 import mekanism.api.heat.IHeatHandler;
+import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.common.capabilities.Capabilities;
 import mekanism.common.capabilities.fluid.BasicFluidTank;
 import mekanism.common.capabilities.fluid.VariableCapacityFluidTank;
@@ -25,6 +27,7 @@ import mekanism.common.integration.computer.annotation.ComputerMethod;
 import mekanism.common.integration.computer.annotation.WrappingComputerMethod;
 import mekanism.common.inventory.container.MekanismContainer;
 import mekanism.common.inventory.container.sync.SyncableDouble;
+import mekanism.common.inventory.container.sync.SyncableFloatingLong;
 import mekanism.common.inventory.container.sync.SyncableLong;
 import mekanism.common.inventory.slot.EnergyInventorySlot;
 import mekanism.common.tags.MekanismTags;
@@ -51,18 +54,18 @@ public class TileEntityHeatGenerator extends TileEntityGenerator {
 
     private static final double THERMAL_EFFICIENCY = 0.5;
     //Default configs this is 510 compared to the previous 500
-    private static final ConfigBasedCachedSupplier<Long> MAX_PRODUCTION = new ConfigBasedCachedSupplier<>(() -> {
-        double passiveMax = MekanismGeneratorsConfig.generators.heatGenerationLava * (EnumUtils.DIRECTIONS.length + 1);
-        passiveMax += MekanismGeneratorsConfig.generators.heatGenerationNether;
-        return (long) (passiveMax + MekanismGeneratorsConfig.generators.heatGeneration);
-    });
+    private static final FloatingLongSupplier MAX_PRODUCTION = () -> {
+        FloatingLong passiveMax = MekanismGeneratorsConfig.generators.heatGenerationLava.multiply(EnumUtils.DIRECTIONS.length + 1);
+        passiveMax = passiveMax.plusEqual(MekanismGeneratorsConfig.generators.heatGenerationNether);
+        return passiveMax.plusEqual(MekanismGeneratorsConfig.generators.heatGeneration);
+    };
 
     /**
      * The FluidTank for this generator.
      */
     @WrappingComputerMethod(wrapper = ComputerFluidTankWrapper.class, methodNames = {"getLava", "getLavaCapacity", "getLavaNeeded", "getLavaFilledPercentage"}, docPlaceholder = "lava tank")
     public BasicFluidTank lavaTank;
-    private long producingEnergy = 0;
+    private FloatingLong producingEnergy = FloatingLong.ZERO;
     private double lastTransferLoss;
     private double lastEnvironmentLoss;
 
@@ -112,9 +115,9 @@ public class TileEntityHeatGenerator extends TileEntityGenerator {
         super.onUpdateServer();
         energySlot.drainContainer();
         fuelSlot.fillOrBurn();
-        long prev = getEnergyContainer().getEnergy();
-        heatCapacitor.handleHeat(getBoost());
-        if (MekanismUtils.canFunction(this) && getEnergyContainer().getNeeded() != 0) {
+        FloatingLong prev = getEnergyContainer().getEnergy().copyAsConst();
+        heatCapacitor.handleHeat(getBoost().doubleValue());
+        if (MekanismUtils.canFunction(this) && !getEnergyContainer().getNeeded().isZero()) {
             int fluidRate = MekanismGeneratorsConfig.generators.heatGenerationFluidRate;
             boolean extracted = false;
             try(Transaction t = Transaction.openOuter()) {
@@ -126,7 +129,7 @@ public class TileEntityHeatGenerator extends TileEntityGenerator {
             }
             if (extracted) {
                 setActive(true);
-                heatCapacitor.handleHeat(MekanismGeneratorsConfig.generators.heatGeneration);
+                heatCapacitor.handleHeat(MekanismGeneratorsConfig.generators.heatGeneration.doubleValue());
             } else {
                 setActive(false);
             }
@@ -136,18 +139,18 @@ public class TileEntityHeatGenerator extends TileEntityGenerator {
         HeatTransfer loss = simulate();
         lastTransferLoss = loss.adjacentTransfer();
         lastEnvironmentLoss = loss.environmentTransfer();
-        producingEnergy = getEnergyContainer().getEnergy() - prev;
+        producingEnergy = getEnergyContainer().getEnergy().subtract(prev);
     }
 
-    private double getBoost() {
+    private FloatingLong getBoost() {
         if (level == null) {
-            return 0;
+            return FloatingLong.ZERO;
         }
-        double boost;
-        double passiveLavaAmount = MekanismGeneratorsConfig.generators.heatGenerationLava;
-        if (passiveLavaAmount == 0) {
+        FloatingLong boost;
+        FloatingLong passiveLavaAmount = MekanismGeneratorsConfig.generators.heatGenerationLava;
+        if (passiveLavaAmount.isZero()) {
             //If neighboring lava blocks produce no energy, don't bother checking the sides for them
-            boost = 0;
+            boost = FloatingLong.ZERO;
         } else {
             //Otherwise, calculate boost to apply from lava
             long lavaSides = Arrays.stream(EnumUtils.DIRECTIONS).filter(side -> {
@@ -159,13 +162,10 @@ public class TileEntityHeatGenerator extends TileEntityGenerator {
                 //If the heat generator is lava-logged then add it as another side that is adjacent to lava for the heat calculations
                 lavaSides++;
             }
-            boost = passiveLavaAmount * lavaSides;
+            boost = passiveLavaAmount.multiply(lavaSides);
         }
         if (level.dimensionType().ultraWarm()) {
-            boost = boost + MekanismGeneratorsConfig.generators.heatGenerationNether;
-        }
-        if (boost == Double.POSITIVE_INFINITY) {
-            boost = Double.MAX_VALUE;
+            boost = boost.plusEqual(MekanismGeneratorsConfig.generators.heatGenerationNether);
         }
         return boost;
     }
@@ -184,9 +184,9 @@ public class TileEntityHeatGenerator extends TileEntityGenerator {
         double carnotEfficiency = 1 - Math.min(ambientTemp, temp) / Math.max(ambientTemp, temp);
         double heatLost = THERMAL_EFFICIENCY * (temp - ambientTemp);
         heatCapacitor.handleHeat(-heatLost);
-        long energyFromHeat = (long) (Math.abs(heatLost) * carnotEfficiency);
+        FloatingLong energyFromHeat = FloatingLong.create(Math.abs(heatLost) * carnotEfficiency);
         try(Transaction t = Transaction.openOuter()) {
-            getEnergyContainer().insert(Math.min(energyFromHeat, MAX_PRODUCTION.get()), t, AutomationType.INTERNAL);
+            getEnergyContainer().insert(energyFromHeat.min(MAX_PRODUCTION.get()), t, AutomationType.INTERNAL);
             t.commit();
         }
         return super.simulate();
@@ -202,7 +202,7 @@ public class TileEntityHeatGenerator extends TileEntityGenerator {
     }
 
     @Override
-    public long getProductionRate() {
+    public FloatingLong getProductionRate() {
         return producingEnergy;
     }
 
@@ -229,7 +229,7 @@ public class TileEntityHeatGenerator extends TileEntityGenerator {
     @Override
     public void addContainerTrackers(MekanismContainer container) {
         super.addContainerTrackers(container);
-        container.track(SyncableLong.create(this::getProductionRate, value -> producingEnergy = value));
+        container.track(SyncableFloatingLong.create(this::getProductionRate, value -> producingEnergy = value));
         container.track(SyncableDouble.create(this::getLastTransferLoss, value -> lastTransferLoss = value));
         container.track(SyncableDouble.create(this::getLastEnvironmentLoss, value -> lastEnvironmentLoss = value));
     }

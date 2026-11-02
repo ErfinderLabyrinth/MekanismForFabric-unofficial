@@ -1,5 +1,6 @@
 package mekanism.common.tile.laser;
 
+import mekanism.api.AutomationType;
 import mekanism.api.IContentsListener;
 import mekanism.api.NBTConstants;
 import mekanism.api.lasers.ILaserDissipation;
@@ -62,7 +63,7 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
     @SyntheticComputerMethod(getter = "getDiggingPos")
     private BlockPos digging;
     private FloatingLong diggingProgress = FloatingLong.ZERO;
-    private long lastFired = 0;
+    private FloatingLong lastFired = FloatingLong.ZERO;
 
     public TileEntityBasicLaser(IBlockProvider blockProvider, BlockPos pos, BlockState state) {
         super(blockProvider, pos, state);
@@ -81,12 +82,12 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
     @Override
     protected void onUpdateServer() {
         super.onUpdateServer();
-        long firing;
+        FloatingLong firing;
         try (Transaction t = Transaction.openOuter()) {
-            firing = energyContainer.extract(toFire(), t);
+            firing = energyContainer.extract(toFire(), t, AutomationType.INTERNAL);
         }
-        if (firing != 0) {
-            if (firing != lastFired || !getActive()) {
+        if (!firing.isZero()) {
+            if (!firing.equals(lastFired) || !getActive()) {
                 setActive(true);
                 lastFired = firing;
                 sendUpdatePacket();
@@ -102,7 +103,7 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
             }
 
             float laserEnergyScale = getEnergyScale(firing);
-            long remainingEnergy = firing;
+            FloatingLong remainingEnergy = firing.copy();
             //TODO: Make the dimensions scale with laser size
             // (so that the tractor beam can actually pickup items that are on the ground underneath it)
             List<Entity> hitEntities = level.getEntitiesOfClass(Entity.class, Pos3D.getAABB(from, to));
@@ -113,11 +114,11 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
                 //Sort the entities in order of which one is closest to the laser
                 Pos3D finalFrom = from;
                 hitEntities.sort(Comparator.comparing(entity -> entity.distanceToSqr(finalFrom)));
-                long energyPerDamage = MekanismConfig.COMMON.general.laserEnergyPerDamage;
+                FloatingLong energyPerDamage = MekanismConfig.COMMON.general.laserEnergyPerDamage;
                 for (Entity entity : hitEntities) {
                     if (entity.isInvulnerableTo(MekanismDamageTypes.LASER.source(level))) {
                         //The entity can absorb all the energy because they are immune to the damage
-                        remainingEnergy = 0;
+                        remainingEnergy = FloatingLong.ZERO;
                         //Update the position that the laser is going to
                         to = from.adjustPosition(direction, entity);
                         break;
@@ -127,8 +128,8 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
                         continue;
                     }
                     boolean updateEnergyScale = false;
-                    double value = (double)remainingEnergy / energyPerDamage;
-                    float damage = (float) value;
+                    FloatingLong value = remainingEnergy.divide(energyPerDamage);
+                    float damage = value.floatValue();
                     float health = 0;
                     if (entity instanceof LivingEntity livingEntity) {
                         //If the entity is a living entity check if they are blocking with a shield and then allow
@@ -149,8 +150,8 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
                                         MekanismCriteriaTriggers.BLOCK_LASER.trigger(player);
                                     }
                                     //Remove however much energy we were able to block
-                                    remainingEnergy = Math.min((long) (remainingEnergy - energyPerDamage * (double)damageBlocked), 0);
-                                    if (remainingEnergy == 0) {
+                                    remainingEnergy = remainingEnergy.minusEqual(energyPerDamage.multiply(damageBlocked));
+                                    if (remainingEnergy.isZero()) {
                                         //If we absorbed it all then update the position the laser is going to and break
                                         to = from.adjustPosition(direction, entity);
                                         break;
@@ -180,8 +181,8 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
                         if (dissipationPercent > 0) {
                             //If we will dissipate any energy, cap the dissipation amount at one
                             dissipationPercent = Math.min(dissipationPercent, 1);
-                            remainingEnergy = (long) (remainingEnergy * (1 - dissipationPercent));
-                            if (remainingEnergy == 0) {
+                            remainingEnergy = remainingEnergy.timesEqual(FloatingLong.create(1 - dissipationPercent));
+                            if (remainingEnergy.isZero()) {
                                 //If we dissipated it all then update the position the laser is going to and break
                                 to = from.adjustPosition(direction, entity);
                                 break;
@@ -194,12 +195,12 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
                         if (refractionPercent > 0) {
                             //If we will refract any energy, cap the refraction amount at one
                             refractionPercent = Math.min(refractionPercent, 1);
-                            double refractedEnergy = remainingEnergy * refractionPercent;
+                            FloatingLong refractedEnergy = remainingEnergy.multiply(FloatingLong.create(refractionPercent));
                             //Don't actually use the refracted energy from our remaining energy
                             // but lower the damage values to not include the energy that is being refracted
                             // and mark that we don't actually need to update the damage values (as we just did so here)
-                            value = (remainingEnergy - refractedEnergy) / energyPerDamage;
-                            damage = (float)value;
+                            value = remainingEnergy.subtract(refractedEnergy).divide(energyPerDamage);
+                            damage = value.floatValue();
                             updateDamage = false;
                             //Mark the energy scale should be checked for updates as if some energy got dissipated above, and
                             // we end up refracting all the remaining energy we won't do any damage and not get through the
@@ -208,8 +209,8 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
                         }
                         if (updateDamage) {
                             //Update the damage we are actually going to try and do to the entity as the amount of energy being used changed
-                            value = remainingEnergy / energyPerDamage;
-                            damage = (float)value;
+                            value = remainingEnergy.divide(energyPerDamage);
+                            damage = value.floatValue();
                         }
                         health = livingEntity.getHealth();
                     }
@@ -217,7 +218,7 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
                         //If the damage is more than zero, which should be all cases except for when we are refracting all the energy past the entity
                         // set the entity on fire if it is not damage immune and try to damage it
                         if (!entity.fireImmune()) {
-                            entity.setSecondsOnFire((int)value);
+                            entity.setSecondsOnFire(value.intValue());
                         }
                         int totemTimesUsed = -1;
                         if (entity instanceof ServerPlayer player) {
@@ -239,8 +240,8 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
                                     MekanismCriteriaTriggers.DAMAGE.trigger(player, MekanismDamageTypes.LASER, hardcoreTotem);
                                 }
                             }
-                            remainingEnergy = (long) Math.max(remainingEnergy - energyPerDamage * (double)damage, 0);
-                            if (remainingEnergy == 0) {
+                            remainingEnergy = remainingEnergy.minusEqual(energyPerDamage.multiply(damage));
+                            if (remainingEnergy.isZero()) {
                                 //Update the position that the laser is going to
                                 to = from.adjustPosition(direction, entity);
                                 break;
@@ -265,7 +266,7 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
             //Tell the clients to render the laser
             sendLaserDataToPlayers(new LaserParticleData(direction, to.distance(from), laserEnergyScale), from);
 
-            if (remainingEnergy == 0 || result.getType() == Type.MISS) {
+            if (remainingEnergy.isZero() || result.getType() == Type.MISS) {
                 //If all the energy was spent on damaging entities or if we aren't actively digging a block,
                 // then reset any digging progress we may have
                 digging = null;
@@ -317,7 +318,7 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
                 }
             }
             try(Transaction t = Transaction.openOuter()) {
-                energyContainer.extract(firing, t);
+                energyContainer.extract(firing, t, AutomationType.INTERNAL);
                 t.commit();
             }
         } else if (getActive()) {
@@ -325,8 +326,8 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
             if (!diggingProgress.isZero()) {
                 diggingProgress = FloatingLong.ZERO;
             }
-            if (lastFired != 0) {
-                lastFired = 0;
+            if (!lastFired.isZero()) {
+                lastFired = FloatingLong.ZERO;
                 sendUpdatePacket();
             }
         }
@@ -376,8 +377,8 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
         return damageBlocked;
     }
 
-    private float getEnergyScale(long energy) {
-        return (float) Math.min((double)energy / (MekanismConfig.COMMON.usage.laser * 10), 0.6F);
+    private float getEnergyScale(FloatingLong energy) {
+        return Math.min(energy.divide(MekanismConfig.COMMON.usage.laser).divide(10).floatValue(), 0.6F);
     }
 
     private void sendLaserDataToPlayers(LaserParticleData data, Vec3 from) {
@@ -407,28 +408,34 @@ public abstract class TileEntityBasicLaser extends TileEntityMekanism {
         level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, hitPos, Block.getId(state));
     }
 
-    protected long toFire() {
-        return Long.MAX_VALUE;
+    protected FloatingLong toFire() {
+        return FloatingLong.MAX_VALUE;
     }
 
     @Override
     public void load(@NotNull CompoundTag nbt) {
         super.load(nbt);
-        NBTUtils.setLongIfPresent(nbt, NBTConstants.LAST_FIRED, value -> lastFired = value);
+        NBTUtils.setFloatingLongIfPresent(nbt, NBTConstants.LAST_FIRED, value -> lastFired = value);
     }
 
     @Override
     public void saveAdditional(@NotNull CompoundTag nbtTags) {
         super.saveAdditional(nbtTags);
-        nbtTags.putLong(NBTConstants.LAST_FIRED, lastFired);
+        nbtTags.putString(NBTConstants.LAST_FIRED, lastFired.toString());
     }
 
     @NotNull
     @Override
     public CompoundTag getReducedUpdateTag() {
         CompoundTag updateTag = super.getReducedUpdateTag();
-        updateTag.putLong(NBTConstants.LAST_FIRED, lastFired);
+        updateTag.putString(NBTConstants.LAST_FIRED, lastFired.toString());
         return updateTag;
+    }
+
+    @Override
+    public void handleUpdateTag(@NotNull CompoundTag tag) {
+        super.handleUpdateTag(tag);
+        NBTUtils.setFloatingLongIfPresent(tag, NBTConstants.LAST_FIRED, fired -> lastFired = fired);
     }
 
     public LaserEnergyContainer getEnergyContainer() {

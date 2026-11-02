@@ -1,6 +1,5 @@
 package mekanism.generators.common.tile;
 
-import mekanism.api.Action;
 import mekanism.api.AutomationType;
 import mekanism.api.IContentsListener;
 import mekanism.api.RelativeSide;
@@ -35,7 +34,7 @@ import java.util.function.LongSupplier;
 public class TileEntitySolarGenerator extends TileEntityGenerator {
 
     private boolean seesSun;
-    private long lastProductionAmount = 0;
+    private FloatingLong lastProductionAmount = FloatingLong.ZERO;
     @WrappingComputerMethod(wrapper = ComputerIInventorySlotWrapper.class, methodNames = "getEnergyItem", docPlaceholder = "energy item slot")
     EnergyInventorySlot energySlot;
     @Nullable
@@ -45,7 +44,7 @@ public class TileEntitySolarGenerator extends TileEntityGenerator {
         this(GeneratorsBlocks.SOLAR_GENERATOR, pos, state, () -> MekanismGeneratorsConfig.generators.solarGeneration);
     }
 
-    protected TileEntitySolarGenerator(IBlockProvider blockProvider, BlockPos pos, BlockState state, @NotNull LongSupplier maxOutput) {
+    protected TileEntitySolarGenerator(IBlockProvider blockProvider, BlockPos pos, BlockState state, @NotNull FloatingLongSupplier maxOutput) {
         super(blockProvider, pos, state, maxOutput);
     }
 
@@ -73,16 +72,16 @@ public class TileEntitySolarGenerator extends TileEntityGenerator {
         // since under the new rules, we can still generate power when it's raining, albeit at a
         // significant penalty.
         seesSun = checkCanSeeSun();
-        if (seesSun && MekanismUtils.canFunction(this) && getEnergyContainer().getNeeded() != 0) {
+        if (seesSun && MekanismUtils.canFunction(this) && !getEnergyContainer().getNeeded().isZero()) {
             setActive(true);
-            long production = getProduction();
+            FloatingLong production = getProduction();
             try(Transaction t = Transaction.openOuter()) {
                 lastProductionAmount = getEnergyContainer().insert(production, t, AutomationType.INTERNAL);
                 t.commit();
             }
         } else {
             setActive(false);
-            lastProductionAmount = 0;
+            lastProductionAmount = FloatingLong.ZERO;
         }
     }
 
@@ -91,7 +90,7 @@ public class TileEntitySolarGenerator extends TileEntityGenerator {
             return;
         }
         solarCheck = new SolarCheck(level, worldPosition);
-        updateMaxOutputRaw((long) (getConfiguredMax() * solarCheck.getPeakMultiplier()));
+        updateMaxOutputRaw(getConfiguredMax().multiply(solarCheck.getPeakMultiplier()));
     }
 
     protected boolean checkCanSeeSun() {
@@ -102,13 +101,13 @@ public class TileEntitySolarGenerator extends TileEntityGenerator {
         return solarCheck.canSeeSun();
     }
 
-    public long getProduction() {
+    public FloatingLong getProduction() {
         if (level == null || solarCheck == null) {
-            return 0;
+            return FloatingLong.ZERO;
         }
         float brightness = getBrightnessMultiplier(level);
         //Production is a function of the peak possible output in this biome and sun's current brightness
-        return (long) (getConfiguredMax() * brightness * solarCheck.getGenerationMultiplier());
+        return getConfiguredMax().multiply(brightness * solarCheck.getGenerationMultiplier());
     }
 
     protected float getBrightnessMultiplier(@NotNull Level world) {
@@ -124,12 +123,12 @@ public class TileEntitySolarGenerator extends TileEntityGenerator {
         return new RelativeSide[]{RelativeSide.BOTTOM};
     }
 
-    protected long getConfiguredMax() {
+    protected FloatingLong getConfiguredMax() {
         return MekanismGeneratorsConfig.generators.solarGeneration;
     }
 
     @Override
-    public long getProductionRate() {
+    public FloatingLong getProductionRate() {
         return lastProductionAmount;
     }
 
@@ -138,7 +137,7 @@ public class TileEntitySolarGenerator extends TileEntityGenerator {
         super.addContainerTrackers(container);
         container.track(SyncableBoolean.create(this::canSeeSun, value -> seesSun = value));
         container.track(syncableMaxOutput());
-        container.track(SyncableLong.create(this::getProductionRate, value -> lastProductionAmount = value));
+        container.track(SyncableFloatingLong.create(this::getProductionRate, value -> lastProductionAmount = value));
     }
 
     protected static class SolarCheck {

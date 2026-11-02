@@ -2,6 +2,7 @@ package mekanism.common.tile.machine;
 
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import mekanism.api.*;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.Mekanism;
 import mekanism.common.MekanismLang;
 import mekanism.common.capabilities.energy.MachineEnergyContainer;
@@ -127,12 +128,12 @@ public class TileEntityElectricPump extends TileEntityMekanism implements IConfi
         super.onUpdateServer();
         energySlot.fillContainerOrConvert();
         inputSlot.drainTank(outputSlot);
-        long clientEnergyUsed = 0;
+        FloatingLong clientEnergyUsed = FloatingLong.ZERO;
         if (MekanismUtils.canFunction(this) && (fluidTank.isEmpty() || estimateIncrementAmount() <= fluidTank.getNeeded())) {
-            long energyPerTick = energyContainer.getEnergyPerTick();
+            FloatingLong energyPerTick = energyContainer.getEnergyPerTick();
             boolean active = false;
             try(Transaction t = Transaction.openOuter()) {
-                if (energyContainer.extract(energyPerTick, t) == energyPerTick) {
+                if (energyContainer.extract(energyPerTick, t, AutomationType.INTERNAL) == energyPerTick) {
                     if (!activeType.isEmpty()) {
                         //If we have an active type of fluid, use energy. This can cause there to be ticks where there isn't actually
                         // anything to suck that use energy, but those will balance out with the first set of ticks where it doesn't
@@ -148,10 +149,10 @@ public class TileEntityElectricPump extends TileEntityMekanism implements IConfi
                 if (operatingTicks >= ticksRequired) {
                     operatingTicks = 0;
                     if (suck()) {
-                        if (clientEnergyUsed == 0) {
+                        if (clientEnergyUsed.isZero()) {
                             //If it didn't already have an active type (hasn't used energy this tick), then extract energy
                             try(Transaction t = Transaction.openOuter()) {
-                                energyContainer.extract(energyPerTick, t);
+                                energyContainer.extract(energyPerTick, t, AutomationType.INTERNAL);
                                 t.commit();
                                 clientEnergyUsed = energyPerTick;
                             }
@@ -162,7 +163,7 @@ public class TileEntityElectricPump extends TileEntityMekanism implements IConfi
                 }
             }
         }
-        usedEnergy = clientEnergyUsed != 0;
+        usedEnergy = !clientEnergyUsed.isZero();
         if (!fluidTank.isEmpty()) {
             FluidUtils.emit(Collections.singleton(Direction.UP), fluidTank, this, 256 * (1 + upgradeComponent.getUpgrades(Upgrade.SPEED)));
         }

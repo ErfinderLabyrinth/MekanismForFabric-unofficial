@@ -7,7 +7,6 @@ import mekanism.api.energy.IMekanismStrictEnergyHandler;
 import mekanism.common.capabilities.DynamicHandler;
 import net.minecraft.core.Direction;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
 import java.util.function.Function;
@@ -21,8 +20,8 @@ public class DynamicStrictEnergyHandler extends DynamicHandler<IEnergyContainer>
     }
 
     @Override
-    public EnergyStorage getEnergyContainer(@Nullable Direction side) {
-        return containerSupplier.apply(side).get(0);
+    public List<IEnergyContainer> getEnergyContainers(@Nullable Direction side) {
+        return containerSupplier.apply(side);
     }
 
 //    @Override

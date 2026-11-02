@@ -3,7 +3,6 @@ package mekanism.common.recipe.upgrade;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.common.inventory.BinMekanismInventory;
 import mekanism.common.util.InventoryUtils;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 

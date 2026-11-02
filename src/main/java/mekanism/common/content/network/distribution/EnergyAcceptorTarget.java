@@ -3,7 +3,6 @@ package mekanism.common.content.network.distribution;
 import mekanism.common.lib.distribution.SplitInfo;
 import mekanism.common.lib.distribution.Target;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.Collection;
 

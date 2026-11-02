@@ -1,7 +1,7 @@
 package mekanism.generators.common.content.gear.mekasuit;
 
 import java.util.Map;
-import mekanism.api.Action;
+
 import mekanism.api.AutomationType;
 import mekanism.api.annotations.ParametersAreNotNullByDefault;
 import mekanism.api.energy.IEnergyContainer;
@@ -23,7 +23,6 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 @ParametersAreNotNullByDefault
 public class ModuleGeothermalGeneratorUnit implements ICustomModule<ModuleGeothermalGeneratorUnit> {
@@ -70,9 +69,9 @@ public class ModuleGeothermalGeneratorUnit implements ICustomModule<ModuleGeothe
                     highestScaledDegrees = 200;
                 }
                 //Insert energy
-                long rate = (long) (MekanismGeneratorsConfig.gear.mekaSuitGeothermalChargingRate * module.getInstalledCount() * highestScaledDegrees);
+                FloatingLong rate = MekanismGeneratorsConfig.gear.mekaSuitGeothermalChargingRate.multiply(module.getInstalledCount()).multiply(highestScaledDegrees);
                 try(Transaction t = Transaction.openOuter()) {
-                    energyStorage.insert(rate, t);
+                    energyContainer.insert(rate, t, AutomationType.MANUAL);
                     t.commit();
                 }
             }
@@ -85,7 +84,7 @@ public class ModuleGeothermalGeneratorUnit implements ICustomModule<ModuleGeothe
         if (damageSource.is(DamageTypeTags.IS_FIRE)) {
             //Scale the amount absorbed by how many modules are installed out of the possible number installed
             float ratio = MekanismGeneratorsConfig.gear.mekaSuitHeatDamageReductionRatio * (module.getInstalledCount() / (float) module.getData().getMaxStackSize());
-            return new ModuleDamageAbsorbInfo(() -> ratio, () -> 0);
+            return new ModuleDamageAbsorbInfo(() -> ratio, () -> FloatingLong.ZERO);
         }
         return null;
     }

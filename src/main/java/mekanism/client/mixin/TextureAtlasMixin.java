@@ -1,7 +1,6 @@
 package mekanism.client.mixin;
 
 import mekanism.client.model.TextureAtlasStitchEvent;
-import mekanism.client.render.MekanismRenderer;
 import net.minecraft.client.renderer.texture.SpriteLoader;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.spongepowered.asm.mixin.Mixin;

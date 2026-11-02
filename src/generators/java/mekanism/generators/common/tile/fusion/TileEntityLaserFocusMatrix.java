@@ -18,7 +18,7 @@ public class TileEntityLaserFocusMatrix extends TileEntityFusionReactorBlock imp
     }
 
     @Override
-    public void receiveLaserEnergy(@NotNull long energy) {
+    public void receiveLaserEnergy(@NotNull FloatingLong energy) {
         FusionReactorMultiblockData multiblock = getMultiblock();
         if (multiblock.isFormed()) {
             multiblock.addTemperatureFromEnergyInput(energy);

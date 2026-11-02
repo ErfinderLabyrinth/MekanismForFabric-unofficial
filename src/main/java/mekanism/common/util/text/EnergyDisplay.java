@@ -7,17 +7,16 @@ import mekanism.api.text.IHasTextComponent;
 import mekanism.common.MekanismLang;
 import mekanism.common.util.MekanismUtils;
 import net.minecraft.network.chat.Component;
-import team.reborn.energy.api.EnergyStorage;
 
 @NothingNullByDefault
 public class EnergyDisplay implements IHasTextComponent {
 
     public static final EnergyDisplay ZERO = of(FloatingLong.ZERO);
 
-    private final long energy;
-    private final long max;
+    private final FloatingLong energy;
+    private final FloatingLong max;
 
-    private EnergyDisplay(long energy, long max) {
+    private EnergyDisplay(FloatingLong energy, FloatingLong max) {
         this.energy = energy;
         this.max = max;
     }
@@ -26,32 +25,19 @@ public class EnergyDisplay implements IHasTextComponent {
         return of(container.getEnergy(), container.getMaxEnergy());
     }
 
-    public static EnergyDisplay of(EnergyStorage container) {
-        return of(container.getAmount(), container.getCapacity());
-    }
-
-    public static EnergyDisplay of(long energy, long max) {
-        return new EnergyDisplay(energy, max);
-    }
-
-    @Deprecated(forRemoval = true)
     public static EnergyDisplay of(FloatingLong energy, FloatingLong max) {
-        return of(energy.longValue(), max.longValue());
+        return new EnergyDisplay(energy, max);
     }
 
     public static EnergyDisplay of(FloatingLong energy) {
         return of(energy, FloatingLong.ZERO);
     }
 
-    public static EnergyDisplay of(long energy) {
-        return of(energy, 0);
-    }
-
     @Override
     public Component getTextComponent() {
-        if (energy == Long.MAX_VALUE) {
+        if (energy.equals(FloatingLong.MAX_VALUE)) {
             return MekanismLang.INFINITE.translate();
-        } else if (max == 0) {
+        } else if (max.isZero()) {
             return MekanismUtils.getEnergyDisplayShort(energy);
         }
         //Pass max back as a new Energy Display so that if we have 0/infinite it shows that properly without us having to add extra handling

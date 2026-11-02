@@ -28,12 +28,12 @@ public interface IEnergyConversion extends IHasTranslationKey {
      *
      * @implNote This method will short circuit for zero or negative values as Joules are always positive.
      */
-    default long convertFrom(long energy) {
+    default FloatingLong convertFrom(long energy) {
         if (energy <= 0) {
             //Short circuit if energy is zero to avoid having to create any additional objects
-            return 0;
+            return FloatingLong.ZERO;
         }
-        return convertInPlaceFrom(energy);
+        return convertInPlaceFrom(FloatingLong.create(energy));
     }
 
     /**
@@ -57,7 +57,7 @@ public interface IEnergyConversion extends IHasTranslationKey {
      * @implNote This method will attempt to modify the passed in FloatingLong and return it.
      * @apiNote It is recommended to set this to itself to reduce the chance of accidental calls if calling this on a constant {@link FloatingLong}.
      */
-    long convertInPlaceFrom(long energy);
+    FloatingLong convertInPlaceFrom(FloatingLong energy);
 
     /**
      * Helper that converts Joules to the energy of the type represented by this conversion and returns it as an int.
@@ -66,8 +66,12 @@ public interface IEnergyConversion extends IHasTranslationKey {
      *
      * @return Amount of energy clamped to an int. (Units matching this conversion)
      */
-    default int convertToAsInt(long joules) {
-        return (int) convertTo(joules);
+    default int convertToAsInt(FloatingLong joules) {
+        return convertTo(joules).intValue();
+    }
+
+    default long convertToAsLong(FloatingLong joules) {
+        return convertTo(joules).longValue();
     }
 
     /**
@@ -79,7 +83,7 @@ public interface IEnergyConversion extends IHasTranslationKey {
      *
      * @implNote This method will return a new FloatingLong.
      */
-    long convertTo(long joules);
+    FloatingLong convertTo(FloatingLong joules);
 
     /**
      * Converts Joules to the energy of the type represented by this conversion.
@@ -91,5 +95,5 @@ public interface IEnergyConversion extends IHasTranslationKey {
      * @implNote This method will attempt to modify the passed in FloatingLong and return it.
      * @apiNote It is recommended to set this to itself to reduce the chance of accidental calls if calling this on a constant {@link FloatingLong}.
      */
-    long convertInPlaceTo(long joules);
+    FloatingLong convertInPlaceTo(FloatingLong joules);
 }

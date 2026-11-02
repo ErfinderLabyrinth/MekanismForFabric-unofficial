@@ -1,7 +1,7 @@
 package mekanism.common.integration.energy;
 
 import mekanism.api.energy.IStrictEnergyHandler;
-import mekanism.common.integration.energy.teamreborn.TeamRebornEnergyCompat;
+import mekanism.common.integration.energy.techreborn.TechRebornEnergyCompat;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -24,7 +24,7 @@ public class EnergyCompatUtils {
           //Note: We check the Flux Networks capability above Forge's so that we allow it to use the higher throughput amount supported by Flux Networks
           //new FNEnergyCompat(),
           //new ForgeEnergyCompat()
-          new TeamRebornEnergyCompat()
+          new TechRebornEnergyCompat()
     );
 
     /**
@@ -90,7 +90,7 @@ public class EnergyCompatUtils {
     }
 
     @Nullable
-    public static IStrictEnergyHandler getLazyStrictEnergyHandler(@NotNull ItemStack stack, @NotNull ContainerItemContext context) {
+    public static IStrictEnergyHandler getStrictEnergyHandler(@NotNull ItemStack stack, @NotNull ContainerItemContext context) {
         if(stack.isEmpty()) {
             return null;
         }
@@ -107,7 +107,7 @@ public class EnergyCompatUtils {
     }
 
     @Nullable
-    public static IStrictEnergyHandler getLazyStrictEnergyHandler(Level level, BlockPos pos, Direction side) {
+    public static IStrictEnergyHandler getStrictEnergyHandler(Level level, BlockPos pos, Direction side) {
         for (IEnergyCompat energyCompat : energyCompats) {
             if (energyCompat.isUsable()) {
                 IStrictEnergyHandler handler = energyCompat.getStrictEnergyHandler(level, pos, side);

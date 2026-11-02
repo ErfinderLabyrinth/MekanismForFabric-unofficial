@@ -1,46 +1,47 @@
 package mekanism.common.config;
 
 import me.shedaniel.autoconfig.annotation.Config;
+import mekanism.api.math.FloatingLong;
 
 @Config(name = "storage")
 public class StorageConfig extends BaseMekanismConfig {
 
-    public long enrichmentChamber = 20_000;
-    public long osmiumCompressor = 80_000;
-    public long combiner = 40_000;
-    public long crusher = 20_000;
-    public long metallurgicInfuser = 20_000;
-    public long purificationChamber = 80_000;
-    public long energizedSmelter = 20_000;
-    public long digitalMiner = 50_000;
-    public long electricPump = 40_000;
-    public long chargePad = 2_048_000;
-    public long rotaryCondensentrator = 20_000;
-    public long oxidationChamber = 80_000;
-    public long chemicalInfuser = 80_000;
-    public long chemicalInjectionChamber = 160_000;
-    public long electrolyticSeparator = 160_000;
-    public long precisionSawmill = 20_000;
-    public long chemicalDissolutionChamber = 160_000;
-    public long chemicalWasher = 80_000;
-    public long chemicalCrystallizer = 160_000;
-    public long seismicVibrator = 20_000;
-    public long pressurizedReactionBase = 2_000;
-    public long fluidicPlenisher = 40_000;
-    public long laser = 2_000_000;
-    public long laserAmplifier = 5_000_000_000L;
-    public long laserTractorBeam = 5_000_000_000L;
-    public long formulaicAssemblicator = 40_000;
-    public long teleporter = 5_000_000;
-    public long modificationStation = 40_000;
-    public long isotopicCentrifuge = 80_000;
-    public long nutritionalLiquifier = 40_000;
-    public long antiprotonicNucleosynthesizer = 1_000_000_000;
-    public long pigmentExtractor = 40_000;
-    public long pigmentMixer = 80_000;
-    public long paintingMachine = 40_000;
-    public long spsPort = 1_000_000_000;
-    public long dimensionalStabilizer = 40_000;
+    public FloatingLong enrichmentChamber = FloatingLong.createConst(20_000);
+    public FloatingLong osmiumCompressor = FloatingLong.createConst(80_000);
+    public FloatingLong combiner = FloatingLong.createConst(40_000);
+    public FloatingLong crusher = FloatingLong.createConst(20_000);
+    public FloatingLong metallurgicInfuser = FloatingLong.createConst(20_000);
+    public FloatingLong purificationChamber = FloatingLong.createConst(80_000);
+    public FloatingLong energizedSmelter = FloatingLong.createConst(20_000);
+    public FloatingLong digitalMiner = FloatingLong.createConst(50_000);
+    public FloatingLong electricPump = FloatingLong.createConst(40_000);
+    public FloatingLong chargePad = FloatingLong.createConst(2_048_000);
+    public FloatingLong rotaryCondensentrator = FloatingLong.createConst(20_000);
+    public FloatingLong oxidationChamber = FloatingLong.createConst(80_000);
+    public FloatingLong chemicalInfuser = FloatingLong.createConst(80_000);
+    public FloatingLong chemicalInjectionChamber = FloatingLong.createConst(160_000);
+    public FloatingLong electrolyticSeparator = FloatingLong.createConst(160_000);
+    public FloatingLong precisionSawmill = FloatingLong.createConst(20_000);
+    public FloatingLong chemicalDissolutionChamber = FloatingLong.createConst(160_000);
+    public FloatingLong chemicalWasher = FloatingLong.createConst(80_000);
+    public FloatingLong chemicalCrystallizer = FloatingLong.createConst(160_000);
+    public FloatingLong seismicVibrator = FloatingLong.createConst(20_000);
+    public FloatingLong pressurizedReactionBase = FloatingLong.createConst(2_000);
+    public FloatingLong fluidicPlenisher = FloatingLong.createConst(40_000);
+    public FloatingLong laser = FloatingLong.createConst(2_000_000);
+    public FloatingLong laserAmplifier = FloatingLong.createConst(5_000_000_000L);
+    public FloatingLong laserTractorBeam = FloatingLong.createConst(5_000_000_000L);
+    public FloatingLong formulaicAssemblicator = FloatingLong.createConst(40_000);
+    public FloatingLong teleporter = FloatingLong.createConst(5_000_000);
+    public FloatingLong modificationStation = FloatingLong.createConst(40_000);
+    public FloatingLong isotopicCentrifuge = FloatingLong.createConst(80_000);
+    public FloatingLong nutritionalLiquifier = FloatingLong.createConst(40_000);
+    public FloatingLong antiprotonicNucleosynthesizer = FloatingLong.createConst(1_000_000_000);
+    public FloatingLong pigmentExtractor = FloatingLong.createConst(40_000);
+    public FloatingLong pigmentMixer = FloatingLong.createConst(80_000);
+    public FloatingLong paintingMachine = FloatingLong.createConst(40_000);
+    public FloatingLong spsPort = FloatingLong.createConst(1_000_000_000);
+    public FloatingLong dimensionalStabilizer = FloatingLong.createConst(40_000);
 
     StorageConfig() {
 //        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();

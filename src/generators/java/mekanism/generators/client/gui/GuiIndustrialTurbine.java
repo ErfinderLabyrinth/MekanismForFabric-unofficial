@@ -70,8 +70,8 @@ public class GuiIndustrialTurbine extends GuiMekanismTile<TileEntityTurbineCasin
             @Override
             public double getLevel() {
                 TurbineMultiblockData multiblock = tile.getMultiblock();
-                if (multiblock.isFormed() && multiblock.energyContainer.getMaxEnergy() != 0) {
-                    return Mth.clamp((double) multiblock.energyContainer.getEnergy() / multiblock.energyContainer.getMaxEnergy(), 0, 1);
+                if (multiblock.isFormed()) {
+                    return multiblock.energyContainer.getEnergy().divideToLevel(multiblock.energyContainer.getMaxEnergy());
                 }
                 return 1;
             }
@@ -103,9 +103,9 @@ public class GuiIndustrialTurbine extends GuiMekanismTile<TileEntityTurbineCasin
             TurbineMultiblockData multiblock = tile.getMultiblock();
             if (multiblock.isFormed()) {
                 storing = EnergyDisplay.of(multiblock.energyContainer);
-                producing = EnergyDisplay.of((long) (MekanismConfig.COMMON.general.maxEnergyPerSteam / TurbineValidator.MAX_BLADES)
-                      * multiblock.clientFlow * Math.min(multiblock.blades,
-                            multiblock.coils * MekanismGeneratorsConfig.generators.turbineBladesPerCoil));
+                producing = EnergyDisplay.of(MekanismConfig.COMMON.general.maxEnergyPerSteam.divide(TurbineValidator.MAX_BLADES)
+                        .multiply(multiblock.clientFlow * Math.min(multiblock.blades,
+                                multiblock.coils * MekanismGeneratorsConfig.generators.turbineBladesPerCoil)));
             } else {
                 storing = EnergyDisplay.ZERO;
                 producing = EnergyDisplay.ZERO;

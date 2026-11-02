@@ -1,6 +1,7 @@
 package mekanism.common.tile.multiblock;
 
 import mekanism.api.IContentsListener;
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.providers.IBlockProvider;
 import mekanism.common.block.attribute.Attribute;
 import mekanism.common.capabilities.energy.MachineEnergyContainer;
@@ -13,7 +14,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
+
+import java.util.List;
 
 public class TileEntityInductionCell extends TileEntityInternalMultiblock {
 
@@ -27,8 +29,8 @@ public class TileEntityInductionCell extends TileEntityInternalMultiblock {
     }
 
     @Override
-    public EnergyStorage getEnergyContainer(@Nullable Direction side) {
-        return EnergyStorage.EMPTY;
+    public List<IEnergyContainer> getEnergyContainers(@Nullable Direction side) {
+        return List.of();
     }
 
     @NotNull

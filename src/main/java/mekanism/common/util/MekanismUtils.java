@@ -1,6 +1,5 @@
 package mekanism.common.util;
 
-import com.google.common.math.LongMath;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -8,10 +7,7 @@ import com.mojang.authlib.GameProfile;
 import it.unimi.dsi.fastutil.longs.Long2DoubleArrayMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import mekanism.api.FluidStack;
-import mekanism.api.MekanismAPI;
-import mekanism.api.NBTConstants;
-import mekanism.api.Upgrade;
+import mekanism.api.*;
 import mekanism.api.chemical.IChemicalTank;
 import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.fluid.IExtendedFluidTank;
@@ -96,7 +92,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.*;
 import java.util.function.Supplier;
@@ -239,14 +234,14 @@ public final class MekanismUtils {
 
     public static float getScale(float prevScale, IEnergyContainer container) {
         float targetScale;
-        long stored = container.getEnergy();
-        long capacity = container.getMaxEnergy();
-        if (capacity == 0) {
+        FloatingLong stored = container.getEnergy();
+        FloatingLong capacity = container.getMaxEnergy();
+        if (capacity.isZero()) {
             targetScale = 0;
         } else {
-            targetScale = (float)stored / capacity;
+            targetScale = stored.divide(capacity).floatValue();
         }
-        return getScale(prevScale, targetScale, container.isEmpty(), stored == capacity);
+        return getScale(prevScale, targetScale, container.isEmpty(), stored.equals(capacity));
     }
 
     public static float getScale(float prevScale, float targetScale, boolean empty, boolean full) {
@@ -310,9 +305,9 @@ public final class MekanismUtils {
      *
      * @return required energy per tick
      */
-    public static long getEnergyPerTick(IUpgradeTile tile, long def) {
+    public static FloatingLong getEnergyPerTick(IUpgradeTile tile, FloatingLong def) {
         if (tile.supportsUpgrades()) {
-            return (long) (def * Math.pow(MekanismConfig.COMMON.general.maxUpgradeMultiplier, 2 * fractionUpgrades(tile, Upgrade.SPEED) - fractionUpgrades(tile, Upgrade.ENERGY)));
+            return def.multiply(Math.pow(MekanismConfig.COMMON.general.maxUpgradeMultiplier, 2 * fractionUpgrades(tile, Upgrade.SPEED) - fractionUpgrades(tile, Upgrade.ENERGY)));
         }
         return def;
     }
@@ -342,9 +337,9 @@ public final class MekanismUtils {
      *
      * @return max energy
      */
-    public static long getMaxEnergy(IUpgradeTile tile, long def) {
+    public static FloatingLong getMaxEnergy(IUpgradeTile tile, FloatingLong def) {
         if (tile.supportsUpgrades()) {
-            return (long) (def * Math.pow(MekanismConfig.COMMON.general.maxUpgradeMultiplier, fractionUpgrades(tile, Upgrade.ENERGY)));
+            return def.multiply(Math.pow(MekanismConfig.COMMON.general.maxUpgradeMultiplier, fractionUpgrades(tile, Upgrade.ENERGY)));
         }
         return def;
     }
@@ -357,13 +352,13 @@ public final class MekanismUtils {
      *
      * @return max energy
      */
-    public static long getMaxEnergy(ItemStack stack, long def) {
+    public static FloatingLong getMaxEnergy(ItemStack stack, FloatingLong def) {
         float numUpgrades = 0;
         if (ItemDataUtils.hasData(stack, NBTConstants.COMPONENT_UPGRADE, Tag.TAG_COMPOUND)) {
             Map<Upgrade, Integer> upgrades = Upgrade.buildMap(ItemDataUtils.getCompound(stack, NBTConstants.COMPONENT_UPGRADE));
             numUpgrades = upgrades.getOrDefault(Upgrade.ENERGY, 0);
         }
-        return (long) (def * Math.pow(MekanismConfig.COMMON.general.maxUpgradeMultiplier, numUpgrades / Upgrade.ENERGY.getMax()));
+        return def.multiply(Math.pow(MekanismConfig.COMMON.general.maxUpgradeMultiplier, numUpgrades / Upgrade.ENERGY.getMax()));
     }
 
     /**
@@ -511,9 +506,9 @@ public final class MekanismUtils {
               .forEach((upgrade, level) -> tooltip.add(UpgradeDisplay.of(upgrade, level).getTextComponent())));
     }
 
-    public static Component getEnergyDisplayShort(double energy) {
+    public static Component getEnergyDisplayShort(FloatingLong energy) {
         EnergyUnit configured = EnergyUnit.getConfigured();
-        return UnitDisplayUtils.getDisplayShort(configured.convertTo((long) energy), configured);
+        return UnitDisplayUtils.getDisplayShort(configured.convertTo(energy), configured);
     }
 
     /**
@@ -523,7 +518,7 @@ public final class MekanismUtils {
      *
      * @return energy converted to joules
      */
-    public static long convertToJoules(long energy) {
+    public static FloatingLong convertToJoules(FloatingLong energy) {
         return EnergyUnit.getConfigured().convertFrom(energy);
     }
 
@@ -534,7 +529,7 @@ public final class MekanismUtils {
      *
      * @return energy converted to configured unit
      */
-    public static long convertToDisplay(long energy) {
+    public static FloatingLong convertToDisplay(FloatingLong energy) {
         return EnergyUnit.getConfigured().convertTo(energy);
     }
 
@@ -805,12 +800,12 @@ public final class MekanismUtils {
         return fluidsIn;
     }
 
-    public static void veinMineArea(EnergyStorage energyStorage, long energyRequired, Level world, BlockPos pos, ServerPlayer player, ItemStack stack, Item usedTool,
+    public static void veinMineArea(IEnergyContainer energyStorage, FloatingLong energyRequired, Level world, BlockPos pos, ServerPlayer player, ItemStack stack, Item usedTool,
                                     Object2IntMap<BlockPos> found, BlastEnergyFunction blastEnergy, VeinEnergyFunction veinEnergy) {
-        long energyUsed = 0;
-        long energyAvailable = energyStorage.getAmount();
+        FloatingLong energyUsed = FloatingLong.ZERO;
+        FloatingLong energyAvailable = energyStorage.getEnergy();
         //Subtract from our available energy the amount that we will require to break the target block
-        energyAvailable -= energyRequired;
+        energyAvailable = energyAvailable.subtract(energyRequired);
         for (Object2IntMap.Entry<BlockPos> foundEntry : found.object2IntEntrySet()) {
             BlockPos foundPos = foundEntry.getKey();
             if (pos.equals(foundPos)) {
@@ -825,8 +820,8 @@ public final class MekanismUtils {
                 continue;
             }
             int distance = foundEntry.getIntValue();
-            long destroyEnergy = distance == 0 ? blastEnergy.calc(hardness) : veinEnergy.calc(hardness, distance, targetState);
-            if (energyUsed + destroyEnergy >= energyAvailable) {
+            FloatingLong destroyEnergy = distance == 0 ? blastEnergy.calc(hardness) : veinEnergy.calc(hardness, distance, targetState);
+            if (energyUsed.add(destroyEnergy).greaterThan(energyAvailable)) {
                 //If we don't have energy to break the block continue
                 //Note: We do not break as given the energy scales with hardness, so it is possible we still have energy to break another block
                 // Given we validate the blocks are the same but their block states may be different thus making them have different
@@ -850,11 +845,11 @@ public final class MekanismUtils {
                 player.awardStat(Stats.ITEM_USED.get(usedTool));
 
                 //Mark that we used that portion of the energy
-                energyUsed = LongMath.saturatedAdd(energyUsed, destroyEnergy);
+                energyUsed = energyUsed.plusEqual(destroyEnergy);
             }
         }
         try (Transaction t=Transaction.openOuter()) {
-            energyStorage.extract(energyUsed, t);
+            energyStorage.extract(energyUsed, t, AutomationType.MANUAL);
             t.commit();
         }
     }
@@ -907,12 +902,12 @@ public final class MekanismUtils {
     @FunctionalInterface
     public interface BlastEnergyFunction {
 
-        long calc(float hardness);
+        FloatingLong calc(float hardness);
     }
 
     @FunctionalInterface
     public interface VeinEnergyFunction {
 
-        long calc(float hardness, int distance, BlockState state);
+        FloatingLong calc(float hardness, int distance, BlockState state);
     }
 }

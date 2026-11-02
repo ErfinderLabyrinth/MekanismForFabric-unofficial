@@ -1,4 +1,4 @@
-package mekanism.common.integration.energy.teamreborn;
+package mekanism.common.integration.energy.techreborn;
 
 import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.math.FloatingLong;
@@ -6,18 +6,18 @@ import mekanism.common.util.UnitDisplayUtils;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import team.reborn.energy.api.EnergyStorage;
 
-public class TeamRebornStrictEnergyHandler implements IStrictEnergyHandler {
+public class TechRebornStrictEnergyHandler implements IStrictEnergyHandler {
     final EnergyStorage storage;
 
-    private TeamRebornStrictEnergyHandler(EnergyStorage storage) {
+    private TechRebornStrictEnergyHandler(EnergyStorage storage) {
         this.storage = storage;
     }
 
     public static IStrictEnergyHandler createWrapper(EnergyStorage storage) {
-        if(storage instanceof TeamRebornEnergyIntegration integration) {
+        if(storage instanceof TechRebornEnergyIntegration integration) {
             return integration.handler;
         } else {
-            return new TeamRebornStrictEnergyHandler(storage);
+            return new TechRebornStrictEnergyHandler(storage);
         }
     }
 
@@ -28,22 +28,22 @@ public class TeamRebornStrictEnergyHandler implements IStrictEnergyHandler {
 
     @Override
     public FloatingLong getEnergy(int container) {
-        return container == 0 ? UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertFrom(FloatingLong.create(storage.getAmount())) : FloatingLong.ZERO;
+        return container == 0 ? UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertFrom(FloatingLong.create(storage.getAmount())) : FloatingLong.ZERO;
     }
 
     @Override
-    public void setEnergy(int container, long energy, TransactionContext t) {
+    public void setEnergy(int container, FloatingLong energy) {
         //Not implemented or directly needed
     }
 
     @Override
     public FloatingLong getMaxEnergy(int container) {
-        return container == 0 ? UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertFrom(FloatingLong.create(storage.getCapacity())) : FloatingLong.ZERO;
+        return container == 0 ? UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertFrom(FloatingLong.create(storage.getCapacity())) : FloatingLong.ZERO;
     }
 
     @Override
     public FloatingLong getNeededEnergy(int container) {
-        return container == 0 ? UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertFrom(FloatingLong.create(Math.max(0, storage.getCapacity() - storage.getAmount()))) : FloatingLong.ZERO;
+        return container == 0 ? UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertFrom(FloatingLong.create(Math.max(0, storage.getCapacity() - storage.getAmount()))) : FloatingLong.ZERO;
     }
 
     @Override
@@ -64,10 +64,10 @@ public class TeamRebornStrictEnergyHandler implements IStrictEnergyHandler {
     @Override
     public FloatingLong extractEnergy(int container, FloatingLong amount, TransactionContext t) {
         if (container == 0 && storage.supportsExtraction()) {
-            int toExtract = UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertToAsInt(amount.longValue());
+            int toExtract = UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertToAsInt(amount);
             if (toExtract > 0) {
                 long extracted = extracted = storage.extract(toExtract, t);
-                return UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertFrom(FloatingLong.create(extracted));
+                return UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertFrom(FloatingLong.create(extracted));
             }
         }
         return FloatingLong.ZERO;

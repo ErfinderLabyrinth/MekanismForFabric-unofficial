@@ -5,13 +5,13 @@ import mekanism.api.IIncrementalEnum;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.api.energy.IEnergyConversion;
 import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.api.math.MathUtils;
 import mekanism.api.text.IHasTranslationKey;
 import mekanism.api.text.ILangEntry;
 import mekanism.api.text.TextComponentUtil;
 import mekanism.common.MekanismLang;
 import mekanism.common.config.MekanismConfig;
-import mekanism.common.integration.energy.EnergyCompatUtils;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,33 +31,31 @@ public class UnitDisplayUtils {
     /**
      * Displays the unit as text. Does not handle negative numbers, as {@link FloatingLong} does not have a concept of negatives
      */
-    public static Component getDisplay(double value, EnergyUnit unit, int decimalPlaces, boolean isShort) {
+    public static Component getDisplay(FloatingLong value, EnergyUnit unit, int decimalPlaces, boolean isShort) {
         ILangEntry label = unit.pluralLangEntry;
         if (isShort) {
             label = unit.shortLangEntry;
-        } else if (value == 1) {
+        } else if (value.equals(FloatingLong.ONE)) {
             label = unit.singularLangEntry;
         }
-        if (value == 0) {
+        if (value.isZero()) {
             return TextComponentUtil.build(value + " ", label);
         }
-        NumberFormat format = NumberFormat.getNumberInstance();
-        format.setMaximumFractionDigits(decimalPlaces);
         for (int i = 0; i < EnumUtils.FLOATING_LONG_MEASUREMENT_UNITS.length; i++) {
             FloatingLongMeasurementUnit lowerMeasure = EnumUtils.FLOATING_LONG_MEASUREMENT_UNITS[i];
             if ((i == 0 && lowerMeasure.below(value)) ||
-                i + 1 >= EnumUtils.FLOATING_LONG_MEASUREMENT_UNITS.length ||
-                (lowerMeasure.aboveEqual(value) && EnumUtils.FLOATING_LONG_MEASUREMENT_UNITS[i + 1].below(value))) {
+                    i + 1 >= EnumUtils.FLOATING_LONG_MEASUREMENT_UNITS.length ||
+                    (lowerMeasure.aboveEqual(value) && EnumUtils.FLOATING_LONG_MEASUREMENT_UNITS[i + 1].below(value))) {
                 //First element and it is below it (no more unit abbreviations before),
                 // or last element (no more unit abbreviations past),
                 // or we are within the bounds between this one and the next one
-                return TextComponentUtil.build(format.format(lowerMeasure.process(value)) + " " + lowerMeasure.getName(isShort), label);
+                return TextComponentUtil.build(lowerMeasure.process(value).toString(decimalPlaces) + " " + lowerMeasure.getName(isShort), label);
             }
         }
-        return TextComponentUtil.build(format.format(value), label);
+        return TextComponentUtil.build(value.toString(decimalPlaces), label);
     }
 
-    public static Component getDisplayShort(double value, EnergyUnit unit) {
+    public static Component getDisplayShort(FloatingLong value, EnergyUnit unit) {
         return getDisplay(value, unit, 2, true);
     }
 
@@ -80,8 +78,8 @@ public class UnitDisplayUtils {
         for (int i = 0; i < EnumUtils.MEASUREMENT_UNITS.length; i++) {
             MeasurementUnit lowerMeasure = EnumUtils.MEASUREMENT_UNITS[i];
             if ((i == 0 && lowerMeasure.below(value)) ||
-                i + 1 >= EnumUtils.MEASUREMENT_UNITS.length ||
-                (lowerMeasure.aboveEqual(value) && EnumUtils.MEASUREMENT_UNITS[i + 1].below(value))) {
+                    i + 1 >= EnumUtils.MEASUREMENT_UNITS.length ||
+                    (lowerMeasure.aboveEqual(value) && EnumUtils.MEASUREMENT_UNITS[i + 1].below(value))) {
                 //First element and it is below it (no more unit abbreviations before),
                 // or last element (no more unit abbreviations past),
                 // or we are within the bounds between this one and the next one
@@ -133,15 +131,15 @@ public class UnitDisplayUtils {
     public enum EnergyUnit implements IDisableableEnum<EnergyUnit>, IEnergyConversion {
         JOULES(MekanismLang.ENERGY_JOULES, MekanismLang.ENERGY_JOULES_PLURAL, MekanismLang.ENERGY_JOULES_SHORT, "j", null, () -> true) {
             @Override
-            protected double getConversion() {
+            protected FloatingLong getConversion() {
                 //Unused but override it anyway
-                return 1;
+                return FloatingLong.ONE;
             }
 
             @Override
-            protected double getInverseConversion() {
+            protected FloatingLong getInverseConversion() {
                 //Unused but override it anyway
-                return 1;
+                return FloatingLong.ONE;
             }
 
             @Override
@@ -150,31 +148,28 @@ public class UnitDisplayUtils {
             }
 
             @Override
-            public long convertInPlaceFrom(long joules) {
+            public FloatingLong convertInPlaceFrom(FloatingLong joules) {
                 return joules;
             }
 
             @Override
-            public long convertTo(long joules) {
+            public FloatingLong convertTo(FloatingLong joules) {
                 return joules;
             }
 
             @Override
-            public long convertInPlaceTo(long joules) {
+            public FloatingLong convertInPlaceTo(FloatingLong joules) {
                 return joules;
             }
         },
-        FORGE_ENERGY(MekanismLang.ENERGY_FORGE, MekanismLang.ENERGY_FORGE, MekanismLang.ENERGY_FORGE_SHORT, "fe", () -> () -> MekanismConfig.COMMON.general.forgeConversionRate,
-              //Note: Use default value if called before configs are loaded. In general this should never happen, but third party mods may just call it regardless
-              () -> !MekanismConfig.COMMON.general.blacklistForge),
-        ELECTRICAL_UNITS(MekanismLang.ENERGY_EU, MekanismLang.ENERGY_EU_PLURAL, MekanismLang.ENERGY_EU_SHORT, "eu", () -> () -> MekanismConfig.COMMON.general.ic2ConversionRate,
-              EnergyCompatUtils::useIC2);
-
+        TECH_REBORN_ENERGY(MekanismLang.ENERGY_TECH_REBORN, MekanismLang.ENERGY_TECH_REBORN, MekanismLang.ENERGY_TECH_REBORN_SHORT, "fe", () -> () -> MekanismConfig.COMMON.general.techRebornConversionRate,
+                //Note: Use default value if called before configs are loaded. In general this should never happen, but third party mods may just call it regardless
+                () -> !MekanismConfig.COMMON.general.blacklistTechReborn);
 
         private static final EnergyUnit[] TYPES = values();
 
-        private final Supplier<DoubleSupplier> conversion;
-        private final DoubleSupplier inverseConversion;
+        private final Supplier<FloatingLongSupplier> conversion;
+        private final Supplier<FloatingLongSupplier> inverseConversion;
         private final BooleanSupplier checkEnabled;
         private final ILangEntry singularLangEntry;
         private final ILangEntry pluralLangEntry;
@@ -184,7 +179,7 @@ public class UnitDisplayUtils {
         //Note: We ignore improper nulls as they only are null for joules which overrides the various use places
         @SuppressWarnings("ConstantConditions")
         EnergyUnit(ILangEntry singularLangEntry, ILangEntry pluralLangEntry, ILangEntry shortLangEntry, String tabName,
-              @Nullable Supplier<DoubleSupplier> conversionRate, BooleanSupplier checkEnabled) {
+                   @Nullable Supplier<FloatingLongSupplier> conversionRate, BooleanSupplier checkEnabled) {
             this.singularLangEntry = singularLangEntry;
             this.pluralLangEntry = pluralLangEntry;
             this.shortLangEntry = shortLangEntry;
@@ -197,18 +192,18 @@ public class UnitDisplayUtils {
                 //Cache the inverse as multiplication for floating longs is more consistently fast compared to division
                 //Note: We also cache the creation of our cache so that when MC is not initialized we can still create
                 // this enum without having initialization errors. Use case: Unit tests
-                inverseConversion = () -> 1.0 / getConversion();
+                inverseConversion = () -> () -> FloatingLong.ONE.divide(getConversion());
             }
         }
 
-        protected double getConversion() {
+        protected FloatingLong getConversion() {
             //Note: Use default value if called before configs are loaded. In general this should never happen,
             // but third party mods may just call it regardless
-            return conversion.get().getAsDouble();
+            return conversion.get().get();
         }
 
-        protected double getInverseConversion() {
-            return inverseConversion.getAsDouble();
+        protected FloatingLong getInverseConversion() {
+            return inverseConversion.get().get();
         }
 
         @Override
@@ -217,26 +212,26 @@ public class UnitDisplayUtils {
         }
 
         @Override
-        public long convertInPlaceFrom(long energy) {
-            return (long) (energy * getConversion());
+        public FloatingLong convertInPlaceFrom(FloatingLong energy) {
+            return energy.timesEqual(getConversion());
         }
 
         @Override
-        public long convertTo(long joules) {
-            if (joules == 0) {
+        public FloatingLong convertTo(FloatingLong joules) {
+            if (joules.isZero()) {
                 //Short circuit if energy is zero to avoid having to create any additional objects
-                return 0;
+                return FloatingLong.ZERO;
             }
-            return (long) (joules * getInverseConversion());
+            return joules.multiply(getInverseConversion());
         }
 
         @Override
-        public long convertInPlaceTo(long joules) {
-            if (joules == 0) {
+        public FloatingLong convertInPlaceTo(FloatingLong joules) {
+            if (joules.isZero()) {
                 //Short circuit if energy is zero to avoid having to create any additional objects
                 return joules;
             }
-            return (long) (joules * getInverseConversion());
+            return joules.timesEqual(getInverseConversion());
         }
 
         @Override
@@ -421,14 +416,14 @@ public class UnitDisplayUtils {
      * Metric system of measurement.
      */
     public enum FloatingLongMeasurementUnit {
-        MILLI("Milli", "m", .001),
-        BASE("", "", 1),
-        KILO("Kilo", "k", 1_000),
-        MEGA("Mega", "M", 1_000_000),
-        GIGA("Giga", "G", 1_000_000_000),
-        TERA("Tera", "T", 1_000_000_000_000L),
-        PETA("Peta", "P", 1_000_000_000_000_000L),
-        EXA("Exa", "E", 1_000_000_000_000_000_000L);
+        MILLI("Milli", "m", FloatingLong.createConst(.001)),
+        BASE("", "", FloatingLong.ONE),
+        KILO("Kilo", "k", FloatingLong.createConst(1_000)),
+        MEGA("Mega", "M", FloatingLong.createConst(1_000_000)),
+        GIGA("Giga", "G", FloatingLong.createConst(1_000_000_000)),
+        TERA("Tera", "T", FloatingLong.createConst(1_000_000_000_000L)),
+        PETA("Peta", "P", FloatingLong.createConst(1_000_000_000_000_000L)),
+        EXA("Exa", "E", FloatingLong.createConst(1_000_000_000_000_000_000L));
 
         /**
          * long name for the unit
@@ -443,9 +438,9 @@ public class UnitDisplayUtils {
         /**
          * Point by which a number is considered to be of this unit
          */
-        private final double value;
+        private final FloatingLong value;
 
-        FloatingLongMeasurementUnit(String name, String symbol, double value) {
+        FloatingLongMeasurementUnit(String name, String symbol, FloatingLong value) {
             this.name = name;
             this.symbol = symbol;
             this.value = value;
@@ -458,16 +453,16 @@ public class UnitDisplayUtils {
             return name;
         }
 
-        public double process(double d) {
-            return d / value;
+        public FloatingLong process(FloatingLong d) {
+            return d.divide(value);
         }
 
-        public boolean aboveEqual(double d) {
-            return d >= value;
+        public boolean aboveEqual(FloatingLong d) {
+            return d.greaterOrEqual(value);
         }
 
-        public boolean below(double d) {
-            return d < value;
+        public boolean below(FloatingLong d) {
+            return d.smallerThan(value);
         }
     }
 }

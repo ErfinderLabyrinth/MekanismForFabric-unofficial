@@ -50,10 +50,7 @@ import mekanism.common.integration.computer.MethodRestriction;
 import mekanism.common.integration.computer.annotation.ComputerMethod;
 import mekanism.common.inventory.container.ITrackableContainer;
 import mekanism.common.inventory.container.MekanismContainer;
-import mekanism.common.inventory.container.sync.SyncableDouble;
-import mekanism.common.inventory.container.sync.SyncableEnum;
-import mekanism.common.inventory.container.sync.SyncableFluidStack;
-import mekanism.common.inventory.container.sync.SyncableLong;
+import mekanism.common.inventory.container.sync.*;
 import mekanism.common.inventory.container.sync.chemical.SyncableGasStack;
 import mekanism.common.inventory.container.sync.chemical.SyncableInfusionStack;
 import mekanism.common.inventory.container.sync.chemical.SyncablePigmentStack;
@@ -105,7 +102,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.*;
 import java.util.function.IntSupplier;
@@ -750,11 +746,11 @@ public abstract class TileEntityMekanism extends TileEntityUpdateable implements
             container.track(SyncableLong.create(lastEnergyTracker::getLastEnergyReceived, lastEnergyTracker::setLastEnergyReceived));
             List<IEnergyContainer> energyContainers = energyHandlerManager.getHolder() != null ? energyHandlerManager.getHolder().getAll() : List.of();
             for (IEnergyContainer energyContainer : energyContainers) {
-                container.track(SyncableLong.create(energyContainer::getEnergy, energyContainer::setEnergy));
+                container.track(SyncableFloatingLong.create(energyContainer::getEnergy, energyContainer::setEnergy));
                 if (energyContainer instanceof MachineEnergyContainer<?> machineEnergy) {
                     if (supportsUpgrades() || machineEnergy.adjustableRates()) {
-                        container.track(SyncableLong.create(machineEnergy::getMaxEnergy, machineEnergy::setMaxEnergy));
-                        container.track(SyncableLong.create(machineEnergy::getEnergyPerTick, machineEnergy::setEnergyPerTick));
+                        container.track(SyncableFloatingLong.create(machineEnergy::getMaxEnergy, machineEnergy::setMaxEnergy));
+                        container.track(SyncableFloatingLong.create(machineEnergy::getEnergyPerTick, machineEnergy::setEnergyPerTick));
                     }
                 }
             }
@@ -1074,8 +1070,8 @@ public abstract class TileEntityMekanism extends TileEntityUpdateable implements
     }
 
     @Override
-    public EnergyStorage getEnergyContainer(@Nullable Direction side) {
-        return energyHandlerManager.getContainer(side);
+    public List<IEnergyContainer> getEnergyContainers(@Nullable Direction side) {
+        return energyHandlerManager.getContainers(side);
     }
 
     public EnergyHandlerManager getEnergyManager() {

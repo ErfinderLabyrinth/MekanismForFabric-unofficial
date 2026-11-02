@@ -4,8 +4,10 @@ import com.google.common.math.LongMath;
 import com.mojang.datafixers.util.Pair;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import mekanism.api.AutomationType;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.capabilities.energy.MachineEnergyContainer;
 import mekanism.common.tier.InductionProviderTier;
 import mekanism.common.tile.multiblock.TileEntityInductionCell;
@@ -20,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 
 @NothingNullByDefault
-public class MatrixEnergyContainer extends SnapshotParticipant<Pair<Long, Long>> implements IEnergyContainer {
+public class MatrixEnergyContainer extends SnapshotParticipant<Pair<FloatingLong, FloatingLong>> implements IEnergyContainer {
 
     private final Map<BlockPos, InductionProviderTier> providers = new Object2ObjectOpenHashMap<>();
     private final Map<BlockPos, IEnergyContainer> cells = new Object2ObjectOpenHashMap<>();
@@ -28,14 +30,14 @@ public class MatrixEnergyContainer extends SnapshotParticipant<Pair<Long, Long>>
 
     //TODO: Eventually we could look into extending FloatingLong to have a "BigInt" styled implementation that is used by the class
     // at the very least for keeping track of the cached values and rates
-    private long queuedOutput = 0;
-    private long queuedInput = 0;
-    private long lastOutput = 0;
-    private long lastInput = 0;
+    private FloatingLong queuedOutput = FloatingLong.ZERO;
+    private FloatingLong queuedInput = FloatingLong.ZERO;
+    private FloatingLong lastOutput = FloatingLong.ZERO;
+    private FloatingLong lastInput = FloatingLong.ZERO;
 
-    private long cachedTotal = 0;
-    private long transferCap = 0;
-    private long storageCap = 0;
+    private FloatingLong cachedTotal = FloatingLong.ZERO;
+    private FloatingLong transferCap = FloatingLong.ZERO;
+    private FloatingLong storageCap = FloatingLong.ZERO;
 
     private final MatrixMultiblockData multiblock;
 
@@ -47,13 +49,13 @@ public class MatrixEnergyContainer extends SnapshotParticipant<Pair<Long, Long>>
         //As we already have the two different variables just pass them instead of accessing world to get tile again
         MachineEnergyContainer<TileEntityInductionCell> energyContainer = cell.getEnergyContainer();
         cells.put(pos, energyContainer);
-        storageCap = LongMath.saturatedAdd(storageCap, energyContainer.getMaxEnergy());
-        cachedTotal = LongMath.saturatedAdd(cachedTotal, energyContainer.getEnergy());
+        storageCap = storageCap.plusEqual(energyContainer.getMaxEnergy());
+        cachedTotal = cachedTotal.plusEqual(energyContainer.getEnergy());
     }
 
     public void addProvider(BlockPos pos, TileEntityInductionProvider provider) {
         providers.put(pos, provider.tier);
-        transferCap = LongMath.saturatedAdd(transferCap, provider.tier.getOutput());
+        transferCap = transferCap.plusEqual(provider.tier.getOutput());
     }
 
     //TODO: I believe this is needed or at least will be after we eventually rewrite some of the multiblock system
@@ -64,14 +66,14 @@ public class MatrixEnergyContainer extends SnapshotParticipant<Pair<Long, Long>>
         if (invalidPositions.add(pos)) {
             if (providers.containsKey(pos)) {
                 //It is a provider
-                transferCap = Math.max(transferCap - providers.get(pos).getOutput(), 0);
+                transferCap = transferCap.minusEqual(providers.get(pos).getOutput());
             } else if (cells.containsKey(pos)) {
                 //It is a cell
                 //TODO: Handle this better, as I believe we *technically* could have this cause the cached total to become negative
                 // It may work better if we just flush the buffer writing immediately, and then recalculate the cached totals/caps
                 IEnergyContainer cellContainer = cells.get(pos);
-                storageCap = LongMath.saturatedAdd(storageCap, cellContainer.getMaxEnergy());
-                cachedTotal = Math.max(cachedTotal - cellContainer.getEnergy(), 0);
+                storageCap = storageCap.plusEqual(cellContainer.getMaxEnergy());
+                cachedTotal = cachedTotal.minusEqual(cellContainer.getEnergy());
             }
         }
     }
@@ -82,13 +84,13 @@ public class MatrixEnergyContainer extends SnapshotParticipant<Pair<Long, Long>>
         //And reset everything
         cells.clear();
         providers.clear();
-        queuedOutput = 0;
-        queuedInput = 0;
-        lastOutput = 0;
-        lastInput = 0;
-        cachedTotal = 0;
-        transferCap = 0;
-        storageCap = 0;
+        queuedOutput = FloatingLong.ZERO;
+        queuedInput = FloatingLong.ZERO;
+        lastOutput = FloatingLong.ZERO;
+        lastInput = FloatingLong.ZERO;
+        cachedTotal = FloatingLong.ZERO;
+        transferCap = FloatingLong.ZERO;
+        storageCap = FloatingLong.ZERO;
     }
 
     public void tick() {
@@ -99,32 +101,32 @@ public class MatrixEnergyContainer extends SnapshotParticipant<Pair<Long, Long>>
             }
             invalidPositions.clear();
         }
-        int compare = Long.compare(queuedInput, queuedOutput);
+        int compare = queuedInput.compareTo(queuedOutput);
         if (compare < 0) {
             //queuedInput is smaller - we are removing energy
-            removeEnergy(queuedOutput - queuedInput);
+            removeEnergy(queuedOutput.subtract(queuedInput));
         } else if (compare > 0) {
             //queuedInput is larger - we are adding energy
-            addEnergy(queuedInput - queuedOutput);
+            addEnergy(queuedInput.subtract(queuedOutput));
         }
         lastInput = queuedInput;
         lastOutput = queuedOutput;
-        queuedInput = 0;
-        queuedOutput = 0;
+        queuedInput = FloatingLong.ZERO;
+        queuedOutput = FloatingLong.ZERO;
     }
 
-    private void addEnergy(long energy) {
-        cachedTotal = LongMath.saturatedAdd(cachedTotal, energy);
+    private void addEnergy(FloatingLong energy) {
+        cachedTotal = cachedTotal.plusEqual(energy);
         for (IEnergyContainer container : cells.values()) {
             //Note: inserting into the cell's energy container handles marking the cell for saving if it changes
-            long remainder = energy;
-            try(Transaction t = Transaction.openOuter()) {
-                remainder -= container.insert(energy, t);
+            FloatingLong remainder;
+            try(Transaction t=Transaction.openOuter()) {
+                remainder = energy.subtract(container.insert(energy, t, AutomationType.INTERNAL));
                 t.commit();
             }
-            if (remainder < energy) {
+            if (remainder.smallerThan(energy)) {
                 //Our cell accepted at least some energy
-                if (remainder == 0) {
+                if (remainder.isZero()) {
                     //Check less than equal rather than just equal in case something went wrong
                     // and break if we don't have any energy left to add
                     break;
@@ -134,17 +136,18 @@ public class MatrixEnergyContainer extends SnapshotParticipant<Pair<Long, Long>>
         }
     }
 
-    private void removeEnergy(long energy) {
-        cachedTotal = Math.max(cachedTotal - energy, 0);
+    private void removeEnergy(FloatingLong energy) {
+        cachedTotal = cachedTotal.minusEqual(energy);
         for (IEnergyContainer container : cells.values()) {
             //Note: extracting from the cell's energy container handles marking the cell for saving if it changes
-            long extracted;
-            try(Transaction t = Transaction.openOuter()) {
-                extracted = container.extract(energy, t);
+            FloatingLong extracted;
+            try(Transaction t=Transaction.openOuter()) {
+                extracted = container.extract(energy, t, AutomationType.INTERNAL);
+                t.commit();
             }
-            if (extracted != 0) {
-                energy = Math.max(energy - extracted, 0);
-                if (energy == 0) {
+            if (!extracted.isZero()) {
+                energy = energy.minusEqual(extracted);
+                if (energy.isZero()) {
                     //Check less than equal rather than just equal in case something went wrong
                     // and break if we don't need to remove any more energy
                     break;
@@ -158,61 +161,56 @@ public class MatrixEnergyContainer extends SnapshotParticipant<Pair<Long, Long>>
      *
      * @return The energy post queue when this container next actually updates/saves to disk
      */
+
     @Override
-    public long getEnergy() {
-        return cachedTotal + queuedInput - queuedOutput;
+    public FloatingLong getEnergy() {
+        return cachedTotal.add(queuedInput).subtract(queuedOutput);
     }
 
     @Override
-    public void setEnergy(long energy, TransactionContext t) {
+    public void setEnergy(FloatingLong energy) {
         //Throws a RuntimeException as specified is allowed when something unexpected happens
         // As setEnergy is more meant to be used as an internal method
         throw new RuntimeException("Unexpected call to setEnergy. The matrix energy container does not support directly setting the energy.");
     }
 
     @Override
-    public void setEnergy(long energy) {
-        throw new RuntimeException("Unexpected call to directSetEnergy. The matrix energy container does not support directly setting the energy.");
-    }
-
-    @Override
-    public long insert(long amount, TransactionContext t) {
-        if (amount == 0 || !multiblock.isFormed()) {
-            return 0;
+    public FloatingLong insert(FloatingLong amount, TransactionContext t, AutomationType automationType) {
+        if (amount.isZero() || !multiblock.isFormed()) {
+            return amount;
         }
-        long toAdd = Math.min(Math.min(amount, getRemainingInput()), getNeeded());
-        if (toAdd == 0) {
+        FloatingLong toAdd = amount.min(getRemainingInput()).min(getNeeded());
+        if (toAdd.isZero()) {
             //Exit if we don't actually have anything to add, either due to how much we need
             // or due to the remaining rate limit
-            return 0;
+            return amount;
         }
-
         updateSnapshots(t);
         //Increase how much we are inputting
-        queuedInput = LongMath.saturatedAdd(queuedInput, toAdd);
-        return toAdd;
+        queuedInput = queuedInput.plusEqual(toAdd);
+        return amount.subtract(toAdd);
     }
 
     @Override
-    public long extract(long amount, TransactionContext t) {
-        if (isEmpty() || amount == 0 || !multiblock.isFormed()) {
-            return 0;
+    public FloatingLong extract(FloatingLong amount, TransactionContext t, AutomationType automationType) {
+        if (isEmpty() || amount.isZero() || !multiblock.isFormed()) {
+            return FloatingLong.ZERO;
         }
         //We limit it overall by the amount we can extract plus how much energy we have
         // as we want to be as accurate as possible with the values we return
         // It is possible that the energy we have stored is a lot less than the amount we
         // can output at once such as if the matrix is almost empty.
-        amount = Math.min(Math.min(amount, getRemainingOutput()), getEnergy());
-        if (amount != 0) {
+        amount = amount.min(getRemainingOutput()).min(getEnergy());
+        if (!amount.isZero()) {
             updateSnapshots(t);
             //Increase how much we are outputting by the amount we accepted
-            queuedOutput = LongMath.saturatedAdd(queuedOutput, amount);
+            queuedOutput = queuedOutput.plusEqual(amount);
         }
         return amount;
     }
 
     @Override
-    public long getMaxEnergy() {
+    public FloatingLong getMaxEnergy() {
         return storageCap;
     }
 
@@ -232,23 +230,23 @@ public class MatrixEnergyContainer extends SnapshotParticipant<Pair<Long, Long>>
 
     }
 
-    private long getRemainingInput() {
-        return transferCap - queuedInput;
+    private FloatingLong getRemainingInput() {
+        return transferCap.subtract(queuedInput);
     }
 
-    private long getRemainingOutput() {
-        return transferCap - queuedOutput;
+    private FloatingLong getRemainingOutput() {
+        return transferCap.subtract(queuedOutput);
     }
 
-    public long getMaxTransfer() {
+    public FloatingLong getMaxTransfer() {
         return transferCap;
     }
 
-    public long getLastInput() {
+    public FloatingLong getLastInput() {
         return lastInput;
     }
 
-    public long getLastOutput() {
+    public FloatingLong getLastOutput() {
         return lastOutput;
     }
 
@@ -261,12 +259,12 @@ public class MatrixEnergyContainer extends SnapshotParticipant<Pair<Long, Long>>
     }
 
     @Override
-    protected Pair<Long, Long> createSnapshot() {
+    protected Pair<FloatingLong, FloatingLong> createSnapshot() {
         return new Pair<>(queuedInput, queuedOutput);
     }
 
     @Override
-    protected void readSnapshot(Pair<Long, Long> snapshot) {
+    protected void readSnapshot(Pair<FloatingLong, FloatingLong> snapshot) {
         queuedInput = snapshot.getFirst();
         queuedOutput = snapshot.getSecond();
     }

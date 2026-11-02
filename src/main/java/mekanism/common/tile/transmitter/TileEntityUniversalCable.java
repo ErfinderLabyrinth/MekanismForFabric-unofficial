@@ -2,6 +2,8 @@ package mekanism.common.tile.transmitter;
 
 import mekanism.api.NBTConstants;
 import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.energy.IMekanismStrictEnergyHandler;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.providers.IBlockProvider;
 import mekanism.api.tier.BaseTier;
 import mekanism.common.block.states.BlockStateHelper;
@@ -21,12 +23,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.Collections;
 import java.util.List;
 
-public class TileEntityUniversalCable extends TileEntityTransmitter implements IComputerTile {
+public class TileEntityUniversalCable extends TileEntityTransmitter implements IComputerTile, IMekanismStrictEnergyHandler {
 
     private final EnergyHandlerManager energyHandlerManager;
 
@@ -34,15 +35,14 @@ public class TileEntityUniversalCable extends TileEntityTransmitter implements I
         super(blockProvider, pos, state);
         energyHandlerManager = new EnergyHandlerManager(new IEnergyContainerHolder() {
             @Override
-            public @NotNull EnergyStorage getEnergyContainers(@Nullable Direction direction) {
+            public @NotNull List<IEnergyContainer> getEnergyContainers(@Nullable Direction direction) {
                 UniversalCable cable = getTransmitter();
                 if (direction != null && (cable.getConnectionTypeRaw(direction) == ConnectionType.NONE) || cable.isRedstoneActivated()) {
                     //If we actually have a side, and our connection type on that side is none, or we are currently activated by redstone,
                     // then return that we have no containers
-                    return EnergyStorage.EMPTY;
+                    return Collections.emptyList();
                 }
-                EnergyStorage containers = cable.getEnergyContainer(direction);
-                return containers == null ? EnergyStorage.EMPTY : containers;
+                return cable.getEnergyContainers(direction);
             }
 
             @Override
@@ -99,14 +99,18 @@ public class TileEntityUniversalCable extends TileEntityTransmitter implements I
         CompoundTag updateTag = super.getUpdateTag();
         if (getTransmitter().hasTransmitterNetwork()) {
             EnergyNetwork network = getTransmitter().getTransmitterNetwork();
-            updateTag.putLong(NBTConstants.ENERGY_STORED, network.energyContainer.getEnergy());
+            updateTag.putString(NBTConstants.ENERGY_STORED, network.energyContainer.getEnergy().toString());
             updateTag.putFloat(NBTConstants.SCALE, network.currentScale);
         }
         return updateTag;
     }
 
-    public EnergyStorage getEnergyContainer(@Nullable Direction side) {
-        return energyHandlerManager.getContainer(side);
+    public List<IEnergyContainer> getEnergyContainers(@Nullable Direction side) {
+        return energyHandlerManager.getContainers(side);
+    }
+
+    public EnergyHandlerManager getEnergyHandlerManager() {
+        return energyHandlerManager;
     }
 
     @Override
@@ -141,24 +145,29 @@ public class TileEntityUniversalCable extends TileEntityTransmitter implements I
     }
 
     @ComputerMethod
-    Long getBuffer() {
+    FloatingLong getBuffer() {
         return getTransmitter().getBufferWithFallback();
     }
 
     @ComputerMethod
-    long getCapacity() {
+    FloatingLong getCapacity() {
         UniversalCable cable = getTransmitter();
-        return cable.hasTransmitterNetwork() ? cable.getTransmitterNetwork().getCapacity() : cable.getCapacity();
+        return cable.hasTransmitterNetwork() ? cable.getTransmitterNetwork().getCapacityAsFloatingLong() : cable.getCapacityAsFloatingLong();
     }
 
     @ComputerMethod
-    long getNeeded() {
-        return getCapacity() - getBuffer();
+    FloatingLong getNeeded() {
+        return getCapacity().subtract(getBuffer());
     }
 
     @ComputerMethod
     double getFilledPercentage() {
-        return (double)getBuffer() / getCapacity();
+        return getBuffer().divideToLevel(getCapacity());
+    }
+
+    @Override
+    public void onContentsChanged() {
+
     }
     //End methods IComputerTile
 }

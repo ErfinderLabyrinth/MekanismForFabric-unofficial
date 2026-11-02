@@ -8,6 +8,7 @@ import mekanism.api.IConfigCardAccess;
 import mekanism.api.IContentsListener;
 import mekanism.api.RelativeSide;
 import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.api.providers.IBlockProvider;
 import mekanism.common.capabilities.energy.BasicEnergyContainer;
 import mekanism.common.capabilities.energy.MachineEnergyContainer;
@@ -15,6 +16,7 @@ import mekanism.common.capabilities.holder.energy.EnergyContainerHelper;
 import mekanism.common.capabilities.holder.energy.IEnergyContainerHolder;
 import mekanism.common.integration.computer.annotation.ComputerMethod;
 import mekanism.common.inventory.container.sync.ISyncableData;
+import mekanism.common.inventory.container.sync.SyncableFloatingLong;
 import mekanism.common.inventory.container.sync.SyncableLong;
 import mekanism.common.tile.base.TileEntityMekanism;
 import mekanism.common.util.CableUtils;
@@ -29,15 +31,15 @@ public abstract class TileEntityGenerator extends TileEntityMekanism implements 
     /**
      * Output per tick this generator can transfer.
      */
-    private long maxOutput;
+    private FloatingLong maxOutput;
     private BasicEnergyContainer energyContainer;
 
     /**
      * Generator -- a block that produces energy. It has a certain amount of fuel it can store as well as an output rate.
      */
-    public TileEntityGenerator(IBlockProvider blockProvider, BlockPos pos, BlockState state, @NotNull LongSupplier maxOutput) {
+    public TileEntityGenerator(IBlockProvider blockProvider, BlockPos pos, BlockState state, @NotNull FloatingLongSupplier maxOutput) {
         super(blockProvider, pos, state);
-        updateMaxOutputRaw(maxOutput.getAsLong());
+        updateMaxOutputRaw(maxOutput.get());
     }
 
     protected RelativeSide[] getEnergySides() {
@@ -67,16 +69,16 @@ public abstract class TileEntityGenerator extends TileEntityMekanism implements 
     }
 
     @ComputerMethod
-    public long getMaxOutput() {
+    public FloatingLong getMaxOutput() {
         return maxOutput;
     }
 
-    protected void updateMaxOutputRaw(long maxOutput) {
-        this.maxOutput = maxOutput * 2;
+    protected void updateMaxOutputRaw(FloatingLong maxOutput) {
+        this.maxOutput = maxOutput.multiply(2);
     }
 
     protected ISyncableData syncableMaxOutput() {
-        return SyncableLong.create(this::getMaxOutput, value -> maxOutput = value);
+        return SyncableFloatingLong.create(this::getMaxOutput, value -> maxOutput = value);
     }
 
     public BasicEnergyContainer getEnergyContainer() {
@@ -84,5 +86,5 @@ public abstract class TileEntityGenerator extends TileEntityMekanism implements 
     }
 
     @ComputerMethod(methodDescription = "Get the amount of energy produced by this generator in the last tick.")
-    abstract long getProductionRate();
+    abstract FloatingLong getProductionRate();
 }

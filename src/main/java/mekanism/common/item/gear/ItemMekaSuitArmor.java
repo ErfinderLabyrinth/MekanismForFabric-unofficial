@@ -2,17 +2,21 @@ package mekanism.common.item.gear;
 
 import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
-import com.google.common.math.LongMath;
+import mekanism.api.AutomationType;
 import mekanism.api.FluidStack;
 import mekanism.api.NBTConstants;
 import mekanism.api.chemical.gas.Gas;
 import mekanism.api.chemical.gas.GasStack;
 import mekanism.api.chemical.gas.IGasTank;
+import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.gear.ICustomModule;
 import mekanism.api.gear.ICustomModule.ModuleDamageAbsorbInfo;
 import mekanism.api.gear.IModule;
 import mekanism.api.gear.ModuleData.ExclusiveFlag;
 import mekanism.api.lasers.ILaserDissipation;
+import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.api.radiation.capability.IRadiationShielding;
 import mekanism.api.text.EnumColor;
 import mekanism.client.key.MekKeyHandler;
@@ -79,25 +83,15 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.function.LongSupplier;
+import java.util.*;
 import java.util.function.Supplier;
 
 public class ItemMekaSuitArmor extends ItemSpecialArmor implements IModuleContainerItem, IModeItem, IJetpackItem, IAttributeRefresher, ICustomCreativeTabContents, WalkableOnPowderSnow, ItemStorageHandler, FabricElytraItem, IRadiationShielding, ILaserDissipation, CustomEnchantmentsItem, PiglinNeutralizingArmor {
@@ -241,7 +235,8 @@ public class ItemMekaSuitArmor extends ItemSpecialArmor implements IModuleContai
 
     @Override
     public void addItems(CreativeModeTab.Output tabOutput) {
-        tabOutput.accept(StorageUtils.getFilledEnergyVariant(new ItemStack(this)));
+        ItemStack itemStack = new ItemStack(this);
+        tabOutput.accept(StorageUtils.getFilledEnergyVariant(itemStack, getMaxEnergy(itemStack)));
     }
 
     public void onArmorTick(ItemStack stack, Level world, Player player) {
@@ -277,9 +272,9 @@ public class ItemMekaSuitArmor extends ItemSpecialArmor implements IModuleContai
     }
 
     @Override
-    public EnergyStorage getEnergyStorage(ContainerItemContext context) {
-        return new EnergyItemStorage(context, () -> RateLimitEnergyHandler.create(() -> getChargeRate(context.getItemVariant().toStack((int)context.getAmount())), () -> getMaxEnergy(context.getItemVariant().toStack((int)context.getAmount())), BasicEnergyContainer.manualOnly,
-                BasicEnergyContainer.alwaysTrue));
+    public IStrictEnergyHandler getEnergyStorage(ContainerItemContext context) {
+        return new EnergyItemStorage(context, () -> List.of(RateLimitEnergyHandler.create(() -> getChargeRate(context.getItemVariant().toStack((int)context.getAmount())), () -> getMaxEnergy(context.getItemVariant().toStack((int)context.getAmount())), BasicEnergyContainer.manualOnly,
+                BasicEnergyContainer.alwaysTrue)));
     }
 
     @Override
@@ -446,12 +441,12 @@ public class ItemMekaSuitArmor extends ItemSpecialArmor implements IModuleContai
         useGas(context, MekanismGases.HYDROGEN.get(), 1);
     }
 
-    private long getMaxEnergy(ItemStack stack) {
+    private FloatingLong getMaxEnergy(ItemStack stack) {
         IModule<ModuleEnergyUnit> module = getModule(stack, MekanismModules.ENERGY_UNIT);
         return module == null ? MekanismConfig.COMMON.gear.mekaSuitBaseEnergyCapacity : module.getCustomInstance().getEnergyCapacity(module);
     }
 
-    private long getChargeRate(ItemStack stack) {
+    private FloatingLong getChargeRate(ItemStack stack) {
         IModule<ModuleEnergyUnit> module = getModule(stack, MekanismModules.ENERGY_UNIT);
         return module == null ? MekanismConfig.COMMON.gear.mekaSuitBaseChargeRate : module.getCustomInstance().getChargeRate(module);
     }
@@ -517,7 +512,7 @@ public class ItemMekaSuitArmor extends ItemSpecialArmor implements IModuleContai
         for (int i = 0; i < player.getInventory().armor.size(); i++) {
             ItemStack stack = player.getInventory().getArmor(i);
             if (!stack.isEmpty() && stack.getItem() instanceof ItemMekaSuitArmor armor) {
-                EnergyStorage energyContainer = ContainerItemContext.ofPlayerSlot(player, PlayerInventoryStorage.of(player).getSlot(36 + i)).find(EnergyStorage.ITEM);
+                IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, ContainerItemContext.ofPlayerSlot(player, PlayerInventoryStorage.of(player).getSlot(36 + i)), 0);
                 if (energyContainer != null) {
                     FoundArmorDetails details = new FoundArmorDetails(energyContainer, armor);
                     armorDetails.add(details);
@@ -582,16 +577,16 @@ public class ItemMekaSuitArmor extends ItemSpecialArmor implements IModuleContai
         }
         for (FoundArmorDetails details : armorDetails) {
             //Use energy/or enqueue usage for each piece as needed
-            if (details.usageInfo.energyUsed != 0) {
+            if (!details.usageInfo.energyUsed.isZero()) {
                 if (energyUseCallbacks == null) {
                     try(Transaction t=Transaction.openOuter()) {
-                        details.energyContainer.extract(details.usageInfo.energyUsed, t);
+                        details.energyContainer.extract(details.usageInfo.energyUsed, t, AutomationType.MANUAL);
                         t.commit();
                     }
                 } else {
                     energyUseCallbacks.add(() -> {
                         try(Transaction t=Transaction.openOuter()) {
-                            details.energyContainer.extract(details.usageInfo.energyUsed, t);
+                            details.energyContainer.extract(details.usageInfo.energyUsed, t, AutomationType.MANUAL);
                             t.commit();
                         }
                     });
@@ -606,28 +601,28 @@ public class ItemMekaSuitArmor extends ItemSpecialArmor implements IModuleContai
         return module.getCustomInstance().getDamageAbsorbInfo(module, damageSource);
     }
 
-    private static float absorbDamage(EnergyUsageInfo usageInfo, float amount, float absorption, float currentAbsorbed, LongSupplier energyCost) {
+    private static float absorbDamage(EnergyUsageInfo usageInfo, float amount, float absorption, float currentAbsorbed, FloatingLongSupplier energyCost) {
         //Cap the amount that we can absorb to how much we have left to absorb
         absorption = Math.min(1 - currentAbsorbed, absorption);
         float toAbsorb = amount * absorption;
         if (toAbsorb > 0) {
-            long usage = (long) (energyCost.getAsLong() * toAbsorb);
-            if (usage == 0) {
+            FloatingLong usage = energyCost.get().multiply(toAbsorb);
+            if (usage.isZero()) {
                 //No energy is actually needed to absorb the damage, either because of the config
                 // or how small the amount to absorb is
                 return absorption;
-            } else if (usageInfo.energyAvailable >= usage) {
+            } else if (usageInfo.energyAvailable.greaterOrEqual(usage)) {
                 //If we have more energy available than we need, increase how much energy we "used"
                 // and decrease how much we have available.
-                usageInfo.energyUsed = LongMath.saturatedAdd(usageInfo.energyUsed, usage);
-                usageInfo.energyAvailable = Math.max(usageInfo.energyAvailable - usage, 0);
+                usageInfo.energyUsed = usageInfo.energyUsed.plusEqual(usage);
+                usageInfo.energyAvailable = usageInfo.energyAvailable.minusEqual(usage);
                 return absorption;
-            } else if (usageInfo.energyAvailable != 0) {
+            } else if (!usageInfo.energyAvailable.isZero()) {
                 //Otherwise, if we have energy available but not as much as needed to fully absorb it
                 // then we calculate what ratio we are able to block
-                float absorbedPercent = (float) (usageInfo.energyAvailable / (double)usage);
-                usageInfo.energyUsed = LongMath.saturatedAdd(usageInfo.energyUsed, usageInfo.energyAvailable);
-                usageInfo.energyAvailable = 0;
+                float absorbedPercent = usageInfo.energyAvailable.divide(usage).floatValue();
+                usageInfo.energyUsed = usageInfo.energyUsed.plusEqual(usageInfo.energyAvailable);
+                usageInfo.energyAvailable = FloatingLong.ZERO;
                 return absorption * absorbedPercent;
             }
         }
@@ -641,23 +636,23 @@ public class ItemMekaSuitArmor extends ItemSpecialArmor implements IModuleContai
 
     private static class FoundArmorDetails {
 
-        private final EnergyStorage energyContainer;
+        private final IEnergyContainer energyContainer;
         private final EnergyUsageInfo usageInfo;
         private final ItemMekaSuitArmor armor;
 
-        public FoundArmorDetails(EnergyStorage energyContainer, ItemMekaSuitArmor armor) {
+        public FoundArmorDetails(IEnergyContainer energyContainer, ItemMekaSuitArmor armor) {
             this.energyContainer = energyContainer;
-            this.usageInfo = new EnergyUsageInfo(energyContainer.getAmount());
+            this.usageInfo = new EnergyUsageInfo(energyContainer.getEnergy());
             this.armor = armor;
         }
     }
 
     private static class EnergyUsageInfo {
 
-        private long energyAvailable;
-        private long energyUsed = 0;
+        private FloatingLong energyAvailable;
+        private FloatingLong energyUsed = FloatingLong.ZERO;
 
-        public EnergyUsageInfo(long energyAvailable) {
+        public EnergyUsageInfo(FloatingLong energyAvailable) {
             //Copy it so we can just use minusEquals without worry
             this.energyAvailable = energyAvailable;
         }

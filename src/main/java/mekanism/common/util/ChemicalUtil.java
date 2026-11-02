@@ -1,5 +1,6 @@
 package mekanism.common.util;
 
+import mekanism.api.AutomationType;
 import mekanism.api.NBTConstants;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.api.chemical.*;
@@ -17,6 +18,7 @@ import mekanism.api.chemical.slurry.Slurry;
 import mekanism.api.chemical.slurry.SlurryBuilder;
 import mekanism.api.chemical.slurry.SlurryStack;
 import mekanism.api.functions.ConstantPredicates;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.providers.*;
 import mekanism.api.text.EnumColor;
 import mekanism.api.text.TextComponentUtil;
@@ -314,7 +316,7 @@ public class ChemicalUtil {
         if (!tank.isEmpty() && maxOutput > 0) {
             long simulatedExtract;
             try(Transaction t=Transaction.openOuter()) {
-                simulatedExtract = tank.extract(tank.getResource(), maxOutput, t);
+                simulatedExtract = tank.extract(tank.getResource(), maxOutput, t, AutomationType.INTERNAL);
             }
             long amountExtract = emit(outputSides, tank.getResource().getStack(simulatedExtract), level, pos);
             try(Transaction t=Transaction.openOuter()) {

@@ -37,9 +37,9 @@ public class GuiTurbineStats extends GuiMekanismTile<TileEntityTurbineCasing, Em
             TurbineMultiblockData multiblock = tile.getMultiblock();
             if (multiblock.isFormed()) {
                 storing = EnergyDisplay.of(multiblock.energyContainer);
-                producing = EnergyDisplay.of((long) (MekanismConfig.COMMON.general.maxEnergyPerSteam / TurbineValidator.MAX_BLADES
-                                      * (multiblock.clientFlow * Math.min(multiblock.blades,
-                                            multiblock.coils * MekanismGeneratorsConfig.generators.turbineBladesPerCoil))));
+                producing = EnergyDisplay.of(MekanismConfig.COMMON.general.maxEnergyPerSteam.divide(TurbineValidator.MAX_BLADES)
+                        .multiply(multiblock.clientFlow * Math.min(multiblock.blades,
+                                multiblock.coils * MekanismGeneratorsConfig.generators.turbineBladesPerCoil)));
             } else {
                 storing = EnergyDisplay.ZERO;
                 producing = EnergyDisplay.ZERO;

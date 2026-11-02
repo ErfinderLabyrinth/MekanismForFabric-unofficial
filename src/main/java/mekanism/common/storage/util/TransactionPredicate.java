@@ -1,6 +1,7 @@
 package mekanism.common.storage.util;
 
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
@@ -15,6 +16,12 @@ public interface TransactionPredicate<T> extends Predicate<T> {
 
     static <T> TransactionPredicate<T> of(Predicate<T> predicate) {
         return predicate::test;
+    }
+
+    @Override
+    @NotNull
+    default TransactionPredicate<T> negate() {
+        return withTransaction((t, transaction) -> !test(t, transaction));
     }
 
     //Helper for lambdas

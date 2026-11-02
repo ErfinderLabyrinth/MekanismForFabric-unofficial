@@ -1,13 +1,16 @@
 package mekanism.common.content.gear.mekatool;
 
 import com.google.common.collect.BiMap;
+import mekanism.api.AutomationType;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.api.annotations.ParametersAreNotNullByDefault;
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.gear.ICustomModule;
 import mekanism.api.gear.IModule;
 import mekanism.api.gear.config.IModuleConfigItem;
 import mekanism.api.gear.config.ModuleConfigItemCreator;
 import mekanism.api.gear.config.ModuleEnumData;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.text.IHasTextComponent;
 import mekanism.api.text.TextComponentUtil;
 import mekanism.common.Mekanism;
@@ -17,7 +20,7 @@ import mekanism.common.network.to_client.PacketLightningRender;
 import mekanism.common.network.to_client.PacketLightningRender.LightningPreset;
 import mekanism.common.tags.MekanismTags;
 import mekanism.common.util.MekanismUtils;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import mekanism.common.util.StorageUtils;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -39,7 +42,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -71,25 +73,25 @@ public class ModuleFarmingUnit implements ICustomModule<ModuleFarmingUnit> {
             return InteractionResult.PASS;
         }
         ItemStack stack = context.getItemInHand();
-        EnergyStorage energyStorage = ContainerItemContext.ofPlayerHand(player, context.getHand()).find(EnergyStorage.ITEM);
-        if (energyStorage == null) {
+        IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, 0);
+        if (energyContainer == null) {
             return InteractionResult.FAIL;
         }
         //Lazily lookup the state so we only have to query it once
         BlockState lazyClickedState = context.getLevel().getBlockState(context.getClickedPos());
         return MekanismUtils.performActions(
               //First try to use the disassembler as an axe
-              useAxeAOE(context, lazyClickedState, energyStorage, diameter, ((AxeItem)Items.DIAMOND_AXE)::getStripped, SoundEvents.AXE_STRIP, -1),
-              () -> useAxeAOE(context, lazyClickedState, energyStorage, diameter, WeatheringCopper::getPrevious, SoundEvents.AXE_SCRAPE, LevelEvent.PARTICLES_SCRAPE),
-              () -> useAxeAOE(context, lazyClickedState, energyStorage, diameter, blockState -> {
+              useAxeAOE(context, lazyClickedState, energyContainer, diameter, ((AxeItem)Items.DIAMOND_AXE)::getStripped, SoundEvents.AXE_STRIP, -1),
+              () -> useAxeAOE(context, lazyClickedState, energyContainer, diameter, WeatheringCopper::getPrevious, SoundEvents.AXE_SCRAPE, LevelEvent.PARTICLES_SCRAPE),
+              () -> useAxeAOE(context, lazyClickedState, energyContainer, diameter, blockState -> {
                   return Optional.ofNullable((Block)((BiMap) HoneycombItem.WAX_OFF_BY_BLOCK.get()).get(blockState.getBlock()))
                                   .map(block -> block.withPropertiesOf(blockState));
               }, SoundEvents.AXE_WAX_OFF, LevelEvent.PARTICLES_WAX_OFF),
               //Then as a shovel
-              () -> flattenAOE(context, lazyClickedState, energyStorage, diameter),
-              () -> dowseCampfire(context, lazyClickedState, energyStorage),
+              () -> flattenAOE(context, lazyClickedState, energyContainer, diameter),
+              () -> dowseCampfire(context, lazyClickedState, energyContainer),
               //Finally, as a hoe
-              () -> tillAOE(context, lazyClickedState, energyStorage, diameter)
+              () -> tillAOE(context, lazyClickedState, energyContainer, diameter)
         );
     }
 
@@ -134,10 +136,10 @@ public class ModuleFarmingUnit implements ICustomModule<ModuleFarmingUnit> {
         }
     }
 
-    private InteractionResult dowseCampfire(UseOnContext context, BlockState clickedState, EnergyStorage energyStorage) {
-        long energy = energyStorage.getAmount();
-        long energyUsage = MekanismConfig.COMMON.gear.mekaToolEnergyUsageShovel;
-        if (energy < energyUsage) {
+    private InteractionResult dowseCampfire(UseOnContext context, BlockState clickedState, IEnergyContainer energyStorage) {
+        FloatingLong energy = energyStorage.getEnergy();
+        FloatingLong energyUsage = MekanismConfig.COMMON.gear.mekaToolEnergyUsageShovel;
+        if (energy.smallerThan(energyUsage)) {
             //Fail if we don't have enough energy or using the item failed
             return InteractionResult.FAIL;
         }
@@ -151,7 +153,7 @@ public class ModuleFarmingUnit implements ICustomModule<ModuleFarmingUnit> {
             if (!world.isClientSide()) {
                 world.setBlock(pos, clickedState.setValue(CampfireBlock.LIT, Boolean.FALSE), Block.UPDATE_ALL_IMMEDIATE);
                 try(Transaction t=Transaction.openOuter()) {
-                    energyStorage.extract(energyUsage, t);
+                    energyStorage.extract(energyUsage, t, AutomationType.MANUAL);
                     t.commit();
                 }
             }
@@ -160,7 +162,7 @@ public class ModuleFarmingUnit implements ICustomModule<ModuleFarmingUnit> {
         return InteractionResult.PASS;
     }
 
-    private InteractionResult tillAOE(UseOnContext context, BlockState clickedState, EnergyStorage energyStorage, int diameter) {
+    private InteractionResult tillAOE(UseOnContext context, BlockState clickedState, IEnergyContainer energyStorage, int diameter) {
         return useAOE(context, clickedState, energyStorage, diameter, ModuleFarmingUnit::getHoeInteractionBlockstate, SoundEvents.HOE_TILL, -1,
               MekanismConfig.COMMON.gear.mekaToolEnergyUsageHoe, new HoeToolAOEData());
     }
@@ -175,7 +177,7 @@ public class ModuleFarmingUnit implements ICustomModule<ModuleFarmingUnit> {
         return Optional.empty();
     }
 
-    private InteractionResult flattenAOE(UseOnContext context, BlockState clickedState, EnergyStorage energyStorage, int diameter) {
+    private InteractionResult flattenAOE(UseOnContext context, BlockState clickedState, IEnergyContainer energyStorage, int diameter) {
         Direction sideHit = context.getClickedFace();
         if (sideHit == Direction.DOWN) {
             //Don't allow flattening a block from underneath
@@ -185,16 +187,16 @@ public class ModuleFarmingUnit implements ICustomModule<ModuleFarmingUnit> {
               MekanismConfig.COMMON.gear.mekaToolEnergyUsageShovel, new ShovelToolAOEData());
     }
 
-    private InteractionResult useAxeAOE(UseOnContext context, BlockState clickedState, EnergyStorage energyStorage, int diameter, Function<BlockState, Optional<BlockState>> interaction,
+    private InteractionResult useAxeAOE(UseOnContext context, BlockState clickedState, IEnergyContainer energyStorage, int diameter, Function<BlockState, Optional<BlockState>> interaction,
           SoundEvent sound, int particle) {
         return useAOE(context, clickedState, energyStorage, diameter, interaction, sound, particle, MekanismConfig.COMMON.gear.mekaToolEnergyUsageAxe,
               new AxeToolAOEData());
     }
 
-    private InteractionResult useAOE(UseOnContext context, BlockState clickedState, EnergyStorage energyStorage, int diameter, Function<BlockState, Optional<BlockState>> interaction,
-          SoundEvent sound, int particle, long energyUsage, IToolAOEData toolAOEData) {
-        long energy = energyStorage.getAmount();
-        if (energy < energyUsage) {
+    private InteractionResult useAOE(UseOnContext context, BlockState clickedState, IEnergyContainer energyStorage, int diameter, Function<BlockState, Optional<BlockState>> interaction,
+          SoundEvent sound, int particle, FloatingLong energyUsage, IToolAOEData toolAOEData) {
+        FloatingLong energy = energyStorage.getEnergy();
+        if (energy.smallerThan(energyUsage)) {
             //Fail if we don't have enough energy or using the item failed
             return InteractionResult.FAIL;
         }
@@ -228,14 +230,14 @@ public class ModuleFarmingUnit implements ICustomModule<ModuleFarmingUnit> {
         Direction side = context.getClickedFace();
         toolAOEData.persistData(world, pos, clickedState, side);
         //Note: We don't need to copy this as we add to it in a non modifying way
-        long energyUsed = energyUsage;
+        FloatingLong energyUsed = energyUsage;
         for (BlockPos newPos : toolAOEData.getTargetPositions(pos, side, (diameter - 1) / 2)) {
             if (pos.equals(newPos)) {
                 //Skip the source position as we manually handled it before the loop
                 continue;
             }
-            long nextEnergyUsed = energyUsed + energyUsage;
-            if (nextEnergyUsed > energy) {
+            FloatingLong nextEnergyUsed = energyUsed.add(energyUsage);
+            if (nextEnergyUsed.greaterThan(energy)) {
                 break;
             }
             //Check to make that the result we would get from modifying the other block is the same as the one we got on the initial block we interacted with
@@ -265,7 +267,7 @@ public class ModuleFarmingUnit implements ICustomModule<ModuleFarmingUnit> {
             }
         }
         try(Transaction t=Transaction.openOuter()) {
-            energyStorage.extract(energyUsed, t);
+            energyStorage.extract(energyUsed, t, AutomationType.MANUAL);
             t.commit();
         }
         return InteractionResult.CONSUME;

@@ -84,9 +84,9 @@ public abstract class ChemicalTankChemicalTank<CHEMICAL extends Chemical<CHEMICA
     }
 
     @Override
-    public long extract(CHEMICAL resource, long maxAmount, TransactionContext transaction) {
+    public long extract(CHEMICAL resource, long maxAmount, TransactionContext transaction, AutomationType automationType) {
         try(Transaction t=Transaction.openNested(transaction)) {
-            long extracted = super.extract(resource, maxAmount, t);
+            long extracted = super.extract(resource, maxAmount, t, automationType);
             if (!isCreative)
                 t.commit();
             return extracted;

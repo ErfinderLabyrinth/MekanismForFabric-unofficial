@@ -1,7 +1,9 @@
 package mekanism.common.content.network;
 
+import mekanism.api.AutomationType;
 import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.energy.IMekanismStrictEnergyHandler;
+import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.math.FloatingLong;
 import mekanism.common.Mekanism;
 import mekanism.common.MekanismLang;
@@ -19,11 +21,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.*;
 
-public class EnergyNetwork extends DynamicBufferedNetwork<EnergyStorage, EnergyNetwork, Long, UniversalCable> implements IMekanismStrictEnergyHandler {
+public class EnergyNetwork extends DynamicBufferedNetwork<IStrictEnergyHandler, EnergyNetwork, FloatingLong, UniversalCable> implements IMekanismStrictEnergyHandler {
 
     private final List<IEnergyContainer> energyContainers;
     public final VariableCapacityEnergyContainer energyContainer;
@@ -32,7 +33,7 @@ public class EnergyNetwork extends DynamicBufferedNetwork<EnergyStorage, EnergyN
 
     public EnergyNetwork(UUID networkID, Level world) {
         super(networkID, world);
-        energyContainer = VariableCapacityEnergyContainer.create(this::getCapacity, BasicEnergyContainer.alwaysTrue, BasicEnergyContainer.alwaysTrue, this);
+        energyContainer = VariableCapacityEnergyContainer.create(this::getCapacityAsFloatingLong, BasicEnergyContainer.alwaysTrue, BasicEnergyContainer.alwaysTrue, this);
         energyContainers = Collections.singletonList(energyContainer);
     }
 
@@ -43,8 +44,8 @@ public class EnergyNetwork extends DynamicBufferedNetwork<EnergyStorage, EnergyN
 
     @Override
     protected void forceScaleUpdate() {
-        if (!energyContainer.isEmpty() && energyContainer.getMaxEnergy() != 0) {
-            currentScale = Math.min(1, (float)(energyContainer.getEnergy() / energyContainer.getMaxEnergy()));
+        if (!energyContainer.isEmpty() && !energyContainer.getMaxEnergy().isZero()) {
+            currentScale = Math.min(1, energyContainer.getEnergy().divide(energyContainer.getMaxEnergy()).floatValue());
         } else {
             currentScale = 0;
         }
@@ -60,31 +61,31 @@ public class EnergyNetwork extends DynamicBufferedNetwork<EnergyStorage, EnergyN
         FloatingLong capacity = getCapacityAsFloatingLong();
         currentScale = Math.min(1, capacity.isZero() ? 0 : ourScale.add(theirScale).divide(getCapacityAsFloatingLong()).floatValue());
         if (!isRemote() && !net.energyContainer.isEmpty()) {
-            energyContainer.setEnergy(energyContainer.getEnergy() + net.getBuffer());
-            net.energyContainer.setEnergy(0);
+            energyContainer.setEnergy(energyContainer.getEnergy().add(net.getBuffer()));
+            net.energyContainer.setEmpty();
         }
         return transmittersToUpdate;
     }
 
     @NotNull
     @Override
-    public Long getBuffer() {
+    public FloatingLong getBuffer() {
         return energyContainer.getEnergy();
     }
 
     @Override
     public void absorbBuffer(UniversalCable transmitter) {
-        long energy = transmitter.releaseShare();
-        if (energy != 0) {
-            energyContainer.setEnergy(energyContainer.getEnergy() + energy);
+        FloatingLong energy = transmitter.releaseShare();
+        if (!energy.isZero()) {
+            energyContainer.setEnergy(energyContainer.getEnergy().add(energy));
         }
     }
 
     @Override
     public void clampBuffer() {
         if (!energyContainer.isEmpty()) {
-            long capacity = getCapacity();
-            if (energyContainer.getEnergy() > capacity) {
+            FloatingLong capacity = getCapacityAsFloatingLong();
+            if (energyContainer.getEnergy().greaterThan(capacity)) {
                 energyContainer.setEnergy(capacity);
             }
         }
@@ -118,20 +119,20 @@ public class EnergyNetwork extends DynamicBufferedNetwork<EnergyStorage, EnergyN
         super.updateSaveShares(triggerTransmitter);
         if (!isEmpty()) {
             EnergyTransmitterSaveTarget saveTarget = new EnergyTransmitterSaveTarget(transmitters);
-            EmitUtils.sendToAcceptors(saveTarget, energyContainer.getEnergy());
+            EmitUtils.sendToAcceptors(saveTarget, energyContainer.getEnergy().copy());
             saveTarget.saveShare();
         }
     }
 
-    private long tickEmit(long energyToSend) {
-        Collection<Map<Direction, Optional<EnergyStorage>>> acceptorValues = acceptorCache.getAcceptorValues();
+    private FloatingLong tickEmit(FloatingLong energyToSend) {
+        Collection<Map<Direction, Optional<IStrictEnergyHandler>>> acceptorValues = acceptorCache.getAcceptorValues();
         EnergyAcceptorTarget target = new EnergyAcceptorTarget(acceptorValues.size() * 2);
-        for (Map<Direction, Optional<EnergyStorage>> acceptors : acceptorValues) {
-            for (Optional<EnergyStorage> lazyAcceptor : acceptors.values()) {
+        for (Map<Direction, Optional<IStrictEnergyHandler>> acceptors : acceptorValues) {
+            for (Optional<IStrictEnergyHandler> lazyAcceptor : acceptors.values()) {
                 lazyAcceptor.ifPresent(acceptor -> {
                     boolean shouldAdd;
                     try(Transaction t = Transaction.openOuter()) {
-                        shouldAdd = acceptor.insert(energyToSend, t) > 0;
+                        shouldAdd = !acceptor.insertEnergy(energyToSend, t).isZero();
                     }
                     if (shouldAdd) {
                         target.addHandler(acceptor);
@@ -157,9 +158,9 @@ public class EnergyNetwork extends DynamicBufferedNetwork<EnergyStorage, EnergyN
         if (energyContainer.isEmpty()) {
             prevTransferAmount = FloatingLong.ZERO;
         } else {
-            prevTransferAmount = FloatingLong.create(tickEmit(energyContainer.getEnergy()));
+            prevTransferAmount = tickEmit(energyContainer.getEnergy());
             try(Transaction t = Transaction.openOuter()) {
-                energyContainer.extract(prevTransferAmount.longValue(), t);
+                energyContainer.extract(prevTransferAmount, t, AutomationType.INTERNAL);
                 t.commit();
             }
         }
@@ -167,7 +168,7 @@ public class EnergyNetwork extends DynamicBufferedNetwork<EnergyStorage, EnergyN
 
     @Override
     protected float computeContentScale() {
-        float scale = (float) ((double)energyContainer.getEnergy() / energyContainer.getMaxEnergy());
+        float scale = (float) energyContainer.getEnergy().divideToLevel(energyContainer.getMaxEnergy());
         float ret = Math.max(currentScale, scale);
         if (!prevTransferAmount.isZero() && ret < 1) {
             ret = Math.min(1, ret + 0.02F);
@@ -204,8 +205,8 @@ public class EnergyNetwork extends DynamicBufferedNetwork<EnergyStorage, EnergyN
     }
 
     @Override
-    public EnergyStorage getEnergyContainer(@Nullable Direction side) {
-        return energyContainers.get(0);
+    public List<IEnergyContainer> getEnergyContainers(@Nullable Direction side) {
+        return energyContainers;
     }
 
     @Override

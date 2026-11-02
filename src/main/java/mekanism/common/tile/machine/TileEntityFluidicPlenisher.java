@@ -3,6 +3,7 @@ package mekanism.common.tile.machine;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import mekanism.api.*;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.MekanismLang;
 import mekanism.common.capabilities.energy.MachineEnergyContainer;
 import mekanism.common.capabilities.fluid.BasicFluidTank;
@@ -118,11 +119,11 @@ public class TileEntityFluidicPlenisher extends TileEntityMekanism implements IC
         super.onUpdateServer();
         energySlot.fillContainerOrConvert();
         inputSlot.fillTank(outputSlot);
-        long clientEnergyUsed = 0;
+        FloatingLong clientEnergyUsed = FloatingLong.ZERO;
         if (MekanismUtils.canFunction(this) && !fluidTank.isEmpty()) {
-            long energyPerTick = energyContainer.getEnergyPerTick();
+            FloatingLong energyPerTick = energyContainer.getEnergyPerTick();
             try(Transaction t = Transaction.openOuter()) {
-                if (energyContainer.extract(energyPerTick, t) == energyPerTick) {
+                if (energyContainer.extract(energyPerTick, t, AutomationType.INTERNAL).equals(energyPerTick)) {
                     if (!finishedCalc) {
                         t.commit();
                         clientEnergyUsed = energyPerTick;
@@ -149,7 +150,7 @@ public class TileEntityFluidicPlenisher extends TileEntityMekanism implements IC
                 }
             }
         }
-        usedEnergy = clientEnergyUsed != 0;
+        usedEnergy = !clientEnergyUsed.isZero();
     }
 
     private boolean canExtractBucket() {

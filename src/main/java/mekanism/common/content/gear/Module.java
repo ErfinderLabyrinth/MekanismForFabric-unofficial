@@ -1,7 +1,9 @@
 package mekanism.common.content.gear;
 
+import mekanism.api.AutomationType;
 import mekanism.api.NBTConstants;
 import mekanism.api.annotations.ParametersAreNotNullByDefault;
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.gear.ICustomModule;
 import mekanism.api.gear.IHUDElement;
 import mekanism.api.gear.IModule;
@@ -10,6 +12,8 @@ import mekanism.api.gear.config.IModuleConfigItem;
 import mekanism.api.gear.config.ModuleBooleanData;
 import mekanism.api.gear.config.ModuleConfigData;
 import mekanism.api.gear.config.ModuleConfigItemCreator;
+import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.api.radial.RadialData;
 import mekanism.api.radial.mode.IRadialMode;
 import mekanism.api.radial.mode.NestedRadialMode;
@@ -22,7 +26,7 @@ import mekanism.common.inventory.SimpleSingleStackStorage;
 import mekanism.common.item.interfaces.IModeItem.DisplayChange;
 import mekanism.common.util.ItemDataUtils;
 import mekanism.common.util.MekanismUtils;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import mekanism.common.util.StorageUtils;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
@@ -35,13 +39,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.LongSupplier;
 
 @ParametersAreNotNullByDefault
 @MethodsReturnNonnullByDefault
@@ -157,44 +159,44 @@ public final class Module<MODULE extends ICustomModule<MODULE>> implements IModu
 
     @Nullable
     @Override
-    public EnergyStorage getEnergyContainer() {
-        return ContainerItemContext.ofSingleSlot(getContainerStorage()).find(EnergyStorage.ITEM);
+    public IEnergyContainer getEnergyContainer() {
+        return StorageUtils.getEnergyContainer(getContainer(), 0);
     }
 
     @Override
-    public long getContainerEnergy() {
-        EnergyStorage energyContainer = getEnergyContainer();
-        return energyContainer == null ? 0 : energyContainer.getAmount();
+    public FloatingLong getContainerEnergy() {
+        IEnergyContainer energyContainer = getEnergyContainer();
+        return energyContainer == null ? FloatingLong.ZERO : energyContainer.getEnergy();
     }
 
     @Override
-    public boolean hasEnoughEnergy(LongSupplier energySupplier) {
-        return hasEnoughEnergy(energySupplier.getAsLong());
+    public boolean hasEnoughEnergy(FloatingLongSupplier energySupplier) {
+        return hasEnoughEnergy(energySupplier.get());
     }
 
     @Override
-    public boolean hasEnoughEnergy(long cost) {
-        return cost == 0 || getContainerEnergy() >= cost;
+    public boolean hasEnoughEnergy(FloatingLong cost) {
+        return cost.isZero() || getContainerEnergy().greaterOrEqual(cost);
     }
 
     @Override
-    public boolean canUseEnergy(LivingEntity wearer, long energy) {
+    public boolean canUseEnergy(LivingEntity wearer, FloatingLong energy) {
         //Note: This is subtly different than how useEnergy does it so that we can get to useEnergy when in creative
         return canUseEnergy(wearer, energy, false);
     }
 
     @Override
-    public boolean canUseEnergy(LivingEntity wearer, long energy, boolean ignoreCreative) {
+    public boolean canUseEnergy(LivingEntity wearer, FloatingLong energy, boolean ignoreCreative) {
         return canUseEnergy(wearer, getEnergyContainer(), energy, ignoreCreative);
     }
 
     @Override
-    public boolean canUseEnergy(LivingEntity wearer, @Nullable EnergyStorage energyContainer, long energy, boolean ignoreCreative) {
+    public boolean canUseEnergy(LivingEntity wearer, @Nullable IEnergyContainer energyContainer, FloatingLong energy, boolean ignoreCreative) {
         if (energyContainer != null && !wearer.isSpectator()) {
             //Don't check spectators in general
             if (!ignoreCreative || !(wearer instanceof Player player) || !player.isCreative()) {
                 try(Transaction t=Transaction.openOuter()) {
-                    return energyContainer.extract(energy, t) == energy;
+                    return energyContainer.extract(energy, t, AutomationType.MANUAL).equals(energy);
                 }
             }
         }
@@ -202,29 +204,28 @@ public final class Module<MODULE extends ICustomModule<MODULE>> implements IModu
     }
 
     @Override
-    public long useEnergy(LivingEntity wearer, long energy) {
+    public FloatingLong useEnergy(LivingEntity wearer, FloatingLong energy) {
         return useEnergy(wearer, energy, true);
     }
 
     @Override
-    public long useEnergy(LivingEntity wearer, long energy, boolean freeCreative) {
+    public FloatingLong useEnergy(LivingEntity wearer, FloatingLong energy, boolean freeCreative) {
         return useEnergy(wearer, getEnergyContainer(), energy, freeCreative);
     }
 
     @Override
-    public long useEnergy(LivingEntity wearer, @Nullable EnergyStorage energyContainer, long energy, boolean freeCreative) {
+    public FloatingLong useEnergy(LivingEntity wearer, @Nullable IEnergyContainer energyContainer, FloatingLong energy, boolean freeCreative) {
         if (energyContainer != null) {
             //Use from spectators if this is called due to the various edge cases that exist for when things are calculated manually
             if (!freeCreative || !(wearer instanceof Player player) || MekanismUtils.isPlayingMode(player)) {
-                long extracted;
                 try(Transaction t=Transaction.openOuter()) {
-                    extracted = energyContainer.extract(energy, t);
+                    FloatingLong amountExtracted = energyContainer.extract(energy, t, AutomationType.MANUAL);
                     t.commit();
+                    return amountExtracted;
                 }
-                return extracted;
             }
         }
-        return 0;
+        return FloatingLong.ZERO;
     }
 
     public void read(CompoundTag nbt) {

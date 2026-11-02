@@ -601,11 +601,8 @@ public enum MekanismLang implements ILangEntry {
     ENERGY_JOULES("energy", "joules"),
     ENERGY_JOULES_PLURAL("energy", "joules.plural"),
     ENERGY_JOULES_SHORT("energy", "joules.short"),
-    ENERGY_FORGE("energy", "forge"),
-    ENERGY_FORGE_SHORT("energy", "forge.short"),
-    ENERGY_EU("energy", "eu"),
-    ENERGY_EU_PLURAL("energy", "eu.plural"),
-    ENERGY_EU_SHORT("energy", "eu.short"),
+    ENERGY_TECH_REBORN("energy", "forge"),
+    ENERGY_TECH_REBORN_SHORT("energy", "forge.short"),
     //Network Reader
     NETWORK_READER_BORDER("network_reader", "border"),
     NETWORK_READER_TEMPERATURE("network_reader", "temperature"),

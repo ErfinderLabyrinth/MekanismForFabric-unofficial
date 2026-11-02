@@ -3,6 +3,7 @@ package mekanism.common.util;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import mekanism.api.heat.HeatAPI;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.config.MekanismConfig;
 import mekanism.common.lib.Color;
 import mekanism.common.util.UnitDisplayUtils.TemperatureUnit;
@@ -20,7 +21,7 @@ public class HeatUtils {
     public static final double HEATED_COOLANT_TEMP = 100_000D;
 
     public static double getWaterThermalEnthalpy() {
-        return MekanismConfig.COMMON.general.maxEnergyPerSteam;
+        return MekanismConfig.COMMON.general.maxEnergyPerSteam.doubleValue();
     }
 
     public static double getSteamEnergyEfficiency() {

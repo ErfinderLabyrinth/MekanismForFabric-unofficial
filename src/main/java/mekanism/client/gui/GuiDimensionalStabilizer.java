@@ -36,10 +36,10 @@ public class GuiDimensionalStabilizer extends GuiMekanismTile<TileEntityDimensio
     protected void addGuiElements() {
         super.addGuiElements();
         addRenderableWidget(new GuiVerticalPowerBar(this, tile.getEnergyContainer(), 164, 15))
-              .warning(WarningType.NOT_ENOUGH_ENERGY, () -> {
-                  MachineEnergyContainer<TileEntityDimensionalStabilizer> energyContainer = tile.getEnergyContainer();
-                  return energyContainer.getEnergyPerTick() > energyContainer.getEnergy();
-              });
+                .warning(WarningType.NOT_ENOUGH_ENERGY, () -> {
+                    MachineEnergyContainer<TileEntityDimensionalStabilizer> energyContainer = tile.getEnergyContainer();
+                    return energyContainer.getEnergyPerTick().greaterThan(energyContainer.getEnergy());
+                });
         addRenderableWidget(new GuiVisualsTab(this, tile));
         addRenderableWidget(new GuiEnergyTab(this, tile.getEnergyContainer(), tile::getActive));
         int tileChunkX = SectionPos.blockToSectionCoord(tile.getBlockPos().getX());

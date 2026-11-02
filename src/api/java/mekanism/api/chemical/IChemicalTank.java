@@ -146,7 +146,11 @@ public interface IChemicalTank<CHEMICAL extends Chemical<CHEMICAL>, STACK extend
      * sure to call {@link #onContentsChanged()}. It is also recommended to override this if your internal {@link ChemicalStack} is mutable so that a copy does not have
      * to be made every run
      */
+
     default long extract(CHEMICAL resource, long amount, TransactionContext transaction) {
+        return extract(resource, amount, transaction, AutomationType.EXTERNAL);
+    }
+    default long extract(CHEMICAL resource, long amount, TransactionContext transaction, AutomationType automationType) {
         updateSnapshots(transaction);
         if (isEmpty() || amount < 1) {
             return 0;

@@ -7,7 +7,6 @@ import mekanism.common.capabilities.holder.heat.IHeatCapacitorHolder;
 import mekanism.common.capabilities.proxy.ProxyHeatHandler;
 import mekanism.common.capabilities.resolver.BasicSidedCapabilityResolver;
 import net.minecraft.core.Direction;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;

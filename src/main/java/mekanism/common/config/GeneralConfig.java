@@ -1,6 +1,7 @@
 package mekanism.common.config;
 
 import me.shedaniel.autoconfig.annotation.Config;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.tier.ChemicalTankTier;
 import mekanism.common.tier.EnergyCubeTier;
 import mekanism.common.tier.FluidTankTier;
@@ -57,14 +58,10 @@ public class GeneralConfig extends BaseMekanismConfig {
     public boolean prefilledInfusionTanks = true;
     public boolean prefilledPigmentTanks = true;
     public boolean prefilledSlurryTanks = true;
-    //Energy Conversion
-    public boolean blacklistIC2 = false;
-    public double ic2ConversionRate = 10;
-    public boolean blacklistForge = false;
-    public double forgeConversionRate = 2.5;
-    public boolean blacklistFluxNetworks = false;
-    public long FROM_H2 = 200;
-    public double maxEnergyPerSteam = 10;
+    public boolean blacklistTechReborn = false;
+    public FloatingLong techRebornConversionRate = FloatingLong.createConst(0.4);
+    public FloatingLong FROM_H2 = FloatingLong.createConst(200);
+    public FloatingLong maxEnergyPerSteam = FloatingLong.createConst(10);
     //Radiation
     public boolean radiationEnabled = true;
     public int radiationChunkCheckRadius = 5;
@@ -82,7 +79,7 @@ public class GeneralConfig extends BaseMekanismConfig {
     public boolean aestheticWorldDamage = true;
     public int laserRange = 64;
     public long laserEnergyNeededPerHardness = 100_000;
-    public long laserEnergyPerDamage = 2_500;
+    public FloatingLong laserEnergyPerDamage = FloatingLong.createConst(2_500);
     //Oredictionificator
     public Map<String, List<String>> validOredictionificatorFilters = Collections.singletonMap("forge", List.of("ingots/", "ores/", "dusts/", "nuggets/", "storage_blocks/", "raw_materials/"));
     //Pump
@@ -91,7 +88,7 @@ public class GeneralConfig extends BaseMekanismConfig {
     public long pumpHeavyWaterAmount = FluidConstants.BUCKET / 100;
     public int maxPlenisherNodes = 4_000;
     //Quantum Entangloporter
-    public long entangloporterEnergyBuffer = EnergyCubeTier.ULTIMATE.getBaseMaxEnergy();
+    public FloatingLong entangloporterEnergyBuffer = EnergyCubeTier.ULTIMATE.getBaseMaxEnergy();
     public int entangloporterFluidBuffer = FluidTankTier.ULTIMATE.getBaseStorage();
     public long entangloporterChemicalBuffer = ChemicalTankTier.ULTIMATE.getBaseStorage();
     //Security
@@ -115,7 +112,7 @@ public class GeneralConfig extends BaseMekanismConfig {
     //SPS
     public int spsInputPerAntimatter = 1_000;
     public long spsOutputTankCapacity = FluidConstants.BUCKET;
-    public long spsEnergyPerInput = 1_000_000;
+    public FloatingLong spsEnergyPerInput = FloatingLong.createConst(1_000_000);
 
     GeneralConfig() {
 //        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
