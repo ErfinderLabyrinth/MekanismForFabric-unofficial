@@ -21,7 +21,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 public class TileEntityTurbineValve extends TileEntityTurbineCasing implements IMultiblockEjector {
 
@@ -57,7 +56,7 @@ public class TileEntityTurbineValve extends TileEntityTurbineCasing implements I
             }
 
             @Override
-            public @NotNull EnergyStorage getEnergyContainers(@Nullable Direction side) {
+            public @NotNull List<IEnergyContainer> getEnergyContainers(@Nullable Direction side) {
                 return getMultiblock().getEnergyStorage(side);
             }
         };

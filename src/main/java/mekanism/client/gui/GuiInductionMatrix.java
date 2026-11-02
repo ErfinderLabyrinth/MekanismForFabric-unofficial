@@ -1,5 +1,6 @@
 package mekanism.client.gui;
 
+import mekanism.api.math.FloatingLong;
 import mekanism.client.SpecialColors;
 import mekanism.client.gui.element.GuiElementHolder;
 import mekanism.client.gui.element.GuiInnerScreen;
@@ -50,12 +51,12 @@ public class GuiInductionMatrix extends GuiMekanismTile<TileEntityInductionCasin
         addRenderableWidget(new GuiMatrixTab(this, tile, MatrixTab.STAT));
         addRenderableWidget(new GuiEnergyGauge(new IEnergyInfoHandler() {
             @Override
-            public long getEnergy() {
+            public FloatingLong getEnergy() {
                 return tile.getMultiblock().getEnergy();
             }
 
             @Override
-            public long getMaxEnergy() {
+            public FloatingLong getMaxEnergy() {
                 return tile.getMultiblock().getStorageCap();
             }
         }, GaugeType.MEDIUM, this, 7, 16, 34, 56));

@@ -6,7 +6,6 @@
 > Usage on own risk. The usage in modpacks is not recommended
 
 # Known Bugs
-* Wrong Energy ratio (assumes 1J = 1E, but is not the case)
 * Render problems when water is inside a tank
 * Integrations are missing (except mod menu)
 * The "all" jar file doesn't work

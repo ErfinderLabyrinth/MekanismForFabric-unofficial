@@ -9,6 +9,7 @@ import mekanism.api.gear.IModuleHelper;
 import mekanism.api.gear.config.IModuleConfigItem;
 import mekanism.api.gear.config.ModuleBooleanData;
 import mekanism.api.gear.config.ModuleConfigItemCreator;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.MekanismLang;
 import mekanism.common.capabilities.Capabilities;
 import mekanism.common.config.MekanismConfig;
@@ -63,8 +64,8 @@ public class ModuleElectrolyticBreathingUnit implements ICustomModule<ModuleElec
             productionRate = getMaxRate(module) / 2;
         }
         if (productionRate > 0) {
-            long usage = MekanismConfig.COMMON.general.FROM_H2 * 2;
-            int maxRate = Math.min(productionRate, (int) (module.getContainerEnergy() / usage));
+            FloatingLong usage = MekanismConfig.COMMON.general.FROM_H2.multiply(2);
+            int maxRate = Math.min(productionRate, module.getContainerEnergy().divideToInt(usage));
             long hydrogenUsed = 0;
             GasStack hydrogenStack = MekanismGases.HYDROGEN.getStack(maxRate * 2L);
             ItemStack chestStack = player.getItemBySlot(EquipmentSlot.CHEST);
@@ -95,7 +96,7 @@ public class ModuleElectrolyticBreathingUnit implements ICustomModule<ModuleElec
             }
             int oxygenUsed = Math.min(maxRate, player.getMaxAirSupply() - player.getAirSupply());
             long used = Math.max((int) Math.ceil(hydrogenUsed / 2D), oxygenUsed);
-            module.useEnergy(player, usage * used);
+            module.useEnergy(player, usage.multiply(used));
             player.setAirSupply(player.getAirSupply() + oxygenUsed);
         }
     }

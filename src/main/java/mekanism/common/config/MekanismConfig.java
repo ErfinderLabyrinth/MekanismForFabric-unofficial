@@ -1,13 +1,18 @@
 package mekanism.common.config;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.annotation.ConfigEntry.Gui.CollapsibleObject;
+import me.shedaniel.autoconfig.serializer.ConfigSerializer;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
 import me.shedaniel.autoconfig.serializer.PartitioningSerializer;
+import mekanism.api.math.FloatingLong;
+
+import java.lang.reflect.Type;
 
 public class MekanismConfig {
-
     private MekanismConfig() {}
 
     // Define config instances
@@ -19,11 +24,16 @@ public class MekanismConfig {
 //    public static TierConfig tiers;
 //    public static UsageConfig usage;
 //    public static WorldConfig world;
+
+    public static final Gson GSON = new GsonBuilder()
+            .registerTypeAdapter(FloatingLong.class, new FloatingLongTypeAdapter())
+            .create();
+
     public static Common COMMON;
     public static Client CLIENT;
 
     public static void registerClientConfig() {
-        AutoConfig.register(Client.class, PartitioningSerializer.wrap(GsonConfigSerializer::new));
+        AutoConfig.register(Client.class, PartitioningSerializer.wrap((var1, var2) -> new GsonConfigSerializer<>(var1, var2, GSON)));
 
         CLIENT = AutoConfig.getConfigHolder(Client.class).getConfig();
     }
@@ -47,7 +57,7 @@ public class MekanismConfig {
 //        usage = AutoConfig.getConfigHolder(UsageConfig.class).getConfig();
 //        world = AutoConfig.getConfigHolder(WorldConfig.class).getConfig();
 
-        AutoConfig.register(Common.class, PartitioningSerializer.wrap(GsonConfigSerializer::new));
+        AutoConfig.register(Common.class, PartitioningSerializer.wrap((var1, var2) -> new GsonConfigSerializer<>(var1, var2, GSON)));
 
         COMMON = AutoConfig.getConfigHolder(Common.class).getConfig();
     }

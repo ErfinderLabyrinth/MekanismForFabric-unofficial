@@ -2,8 +2,12 @@ package mekanism.api.recipes.cache;
 
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import it.unimi.dsi.fastutil.objects.ObjectArraySet;
+import mekanism.api.AutomationType;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongConsumer;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.api.recipes.MekanismRecipe;
 import mekanism.api.recipes.cache.CachedRecipe.OperationTracker.RecipeError;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
@@ -65,19 +69,19 @@ public abstract class CachedRecipe<RECIPE extends MekanismRecipe> {
      *
      * @implNote Defaults to not requiring any energy.
      */
-    private LongSupplier perTickEnergy = () -> 0;
+    private FloatingLongSupplier perTickEnergy = () -> FloatingLong.ZERO;
     /**
      * Gets the energy currently stored in the machine/object executing this {@link CachedRecipe}.
      *
      * @implNote Defaults to returning no energy stored.
      */
-    private LongSupplier storedEnergy = () -> 0;
+    private FloatingLongSupplier storedEnergy = () -> FloatingLong.ZERO;
     /**
      * Called to consume energy.
      *
      * @implNote Defaults to doing nothing.
      */
-    private LongConsumer useEnergy = energy -> {
+    private FloatingLongConsumer useEnergy = energy -> {
     };
 
     /**
@@ -158,7 +162,7 @@ public abstract class CachedRecipe<RECIPE extends MekanismRecipe> {
      *
      * @apiNote If this method is not used, this {@link CachedRecipe} defaults to not requiring or using any energy.
      */
-    public CachedRecipe<RECIPE> setEnergyRequirements(LongSupplier perTickEnergy, IEnergyContainer energyContainer) {
+    public CachedRecipe<RECIPE> setEnergyRequirements(FloatingLongSupplier perTickEnergy, IEnergyContainer energyContainer) {
         //TODO: Re-evaluate if we want to change this to a system similar to the InputHandler, so that we can simulate extracting energy
         // from our container, it likely is not worth it as if we make the assumption we can extract all stored energy it cuts down on
         // processing. If we move the energy requirement checks to after checking about inputs it may become worthwhile
@@ -167,7 +171,7 @@ public abstract class CachedRecipe<RECIPE extends MekanismRecipe> {
         this.storedEnergy = energyContainer::getEnergy;
         this.useEnergy = (energy) ->  {
             try(Transaction t = Transaction.openOuter()) {
-                energyContainer.extract(energy, t);
+                energyContainer.extract(energy, t, AutomationType.INTERNAL);
                 t.commit();
             }
         };
@@ -376,13 +380,13 @@ public abstract class CachedRecipe<RECIPE extends MekanismRecipe> {
      * @param operations Number of operations being performed.
      */
     protected void useEnergy(int operations) {
-        long energy = perTickEnergy.getAsLong();
+        FloatingLong energy = perTickEnergy.get();
         if (operations == 1) {
             //While floating long will short circuit any calculations if multiplied by one given we require making a copy to ensure we don't
             // modify the source value, if we do the check here manually as well, then we can skip creating unnecessary objects
             useEnergy.accept(energy);
         } else {
-            useEnergy.accept(energy * operations);
+            useEnergy.accept(energy.multiply(operations));
         }
     }
 
@@ -398,12 +402,12 @@ public abstract class CachedRecipe<RECIPE extends MekanismRecipe> {
      */
     protected void calculateOperationsThisTick(OperationTracker tracker) {
         if (tracker.shouldContinueChecking()) {
-            long energyPerTick = perTickEnergy.getAsLong();
+            FloatingLong energyPerTick = perTickEnergy.get();
             //If we don't have an energy requirement return what we were told the max is
-            if (energyPerTick != 0) {
+            if (!energyPerTick.isZero()) {
                 //Make sure we don't have any integer overflow in calculating how much we have room for
                 //TODO: Evaluate moving this check to after checking if inputs are empty, as those may be a cheaper check
-                int operations = (int) (storedEnergy.getAsLong() / energyPerTick);
+                int operations = storedEnergy.get().divideToInt(energyPerTick);
                 //Update the max amount we can perform from our energy (we apply this at the end so that we can see if we have a reduced
                 // operation count due to energy
                 tracker.maxForEnergy = operations;

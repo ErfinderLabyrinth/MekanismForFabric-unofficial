@@ -1,11 +1,13 @@
 package mekanism.common.content.gear.mekasuit;
 
 import mekanism.api.annotations.ParametersAreNotNullByDefault;
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.gear.ICustomModule;
 import mekanism.api.gear.IModule;
 import mekanism.api.gear.config.IModuleConfigItem;
 import mekanism.api.gear.config.ModuleBooleanData;
 import mekanism.api.gear.config.ModuleConfigItemCreator;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.MekanismLang;
 import mekanism.common.config.MekanismConfig;
 import mekanism.common.tags.MekanismTags;
@@ -14,7 +16,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
 
@@ -39,10 +40,10 @@ public class ModuleInhalationPurificationUnit implements ICustomModule<ModuleInh
     public void tickClient(IModule<ModuleInhalationPurificationUnit> module, Player player) {
         //Messy rough estimate version of tickServer so that the timer actually properly updates
         if (!player.isSpectator()) {
-            long usage = MekanismConfig.COMMON.gear.mekaSuitEnergyUsagePotionTick;
-            boolean free = usage == 0 || player.isCreative();
-            long energy = free ? 0 : module.getContainerEnergy();
-            if (free || energy >= usage) {
+            FloatingLong usage = MekanismConfig.COMMON.gear.mekaSuitEnergyUsagePotionTick;
+            boolean free = usage.isZero() || player.isCreative();
+            FloatingLong energy = free ? FloatingLong.ZERO : module.getContainerEnergy();
+            if (free || energy.greaterOrEqual(usage)) {
                 //Gather all the active effects that we can handle, so that we have them in their own list and
                 // don't run into any issues related to CMEs
                 List<MobEffectInstance> effects = player.getActiveEffects().stream().filter(this::canHandle).toList();
@@ -50,9 +51,9 @@ public class ModuleInhalationPurificationUnit implements ICustomModule<ModuleInh
                     if (free) {
                         speedupEffect(player, effect);
                     } else {
-                        energy = Math.max(energy - usage, 0);
+                        energy = energy.minusEqual(usage);
                         speedupEffect(player, effect);
-                        if (energy < usage) {
+                        if (energy.smallerThan(usage)) {
                             //If after using energy, our remaining energy is now smaller than how much we need to use, exit
                             break;
                         }
@@ -64,22 +65,22 @@ public class ModuleInhalationPurificationUnit implements ICustomModule<ModuleInh
 
     @Override
     public void tickServer(IModule<ModuleInhalationPurificationUnit> module, Player player) {
-        long usage = MekanismConfig.COMMON.gear.mekaSuitEnergyUsagePotionTick;
-        boolean free = usage == 0 || player.isCreative();
-        EnergyStorage energyContainer = free ? null : module.getEnergyContainer();
-        if (free || (energyContainer != null && energyContainer.getAmount() >= usage)) {
+        FloatingLong usage = MekanismConfig.COMMON.gear.mekaSuitEnergyUsagePotionTick;
+        boolean free = usage.isZero() || player.isCreative();
+        IEnergyContainer energyContainer = free ? null : module.getEnergyContainer();
+        if (free || (energyContainer != null && energyContainer.getEnergy().greaterOrEqual(usage))) {
             //Gather all the active effects that we can handle, so that we have them in their own list and
             // don't run into any issues related to CMEs
             List<MobEffectInstance> effects = player.getActiveEffects().stream().filter(this::canHandle).toList();
             for (MobEffectInstance effect : effects) {
                 if (free) {
                     speedupEffect(player, effect);
-                } else if (module.useEnergy(player, energyContainer, usage, true) == 0) {
+                } else if (module.useEnergy(player, energyContainer, usage, true).isZero()) {
                     //If we can't actually extract energy, exit
                     break;
                 } else {
                     speedupEffect(player, effect);
-                    if (energyContainer.getAmount() < usage) {
+                    if (energyContainer.getEnergy().smallerThan(usage)) {
                         //If after using energy, our remaining energy is now smaller than how much we need to use, exit
                         break;
                     }

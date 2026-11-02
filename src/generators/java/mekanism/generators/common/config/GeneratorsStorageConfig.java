@@ -7,11 +7,11 @@ import mekanism.common.config.BaseMekanismConfig;
 @Config(name = "mekanism/generators-storage")
 
 public class GeneratorsStorageConfig extends BaseMekanismConfig {
-    public long heatGenerator = 160_000;
-    public long bioGenerator = 160_000;
-    public long solarGenerator = 96_000;
-    public long advancedSolarGenerator = 200_000;
-    public long windGenerator = 200_000;
+    public FloatingLong heatGenerator = FloatingLong.createConst(160_000);
+    public FloatingLong bioGenerator = FloatingLong.createConst(160_000);
+    public FloatingLong solarGenerator = FloatingLong.createConst(96_000);
+    public FloatingLong advancedSolarGenerator = FloatingLong.createConst(200_000);
+    public FloatingLong windGenerator = FloatingLong.createConst(200_000);
 
     GeneratorsStorageConfig() {
 //        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();

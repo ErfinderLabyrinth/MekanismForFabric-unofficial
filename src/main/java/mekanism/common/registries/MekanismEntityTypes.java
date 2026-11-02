@@ -6,10 +6,7 @@ import mekanism.common.entity.EntityRobit;
 import mekanism.common.registration.impl.EntityTypeDeferredRegister;
 import mekanism.common.registration.impl.EntityTypeRegistryObject;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
-import net.fabricmc.fabric.impl.object.builder.FabricEntityType;
 import net.minecraft.world.entity.EntityDimensions;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobCategory;
 
 public class MekanismEntityTypes {
 

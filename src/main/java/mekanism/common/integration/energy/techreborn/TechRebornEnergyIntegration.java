@@ -1,4 +1,4 @@
-package mekanism.common.integration.energy.teamreborn;
+package mekanism.common.integration.energy.techreborn;
 
 import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.math.FloatingLong;
@@ -7,18 +7,21 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import team.reborn.energy.api.EnergyStorage;
 
-public class TeamRebornEnergyIntegration implements EnergyStorage {
+public class TechRebornEnergyIntegration implements EnergyStorage {
     final IStrictEnergyHandler handler;
 
-    public TeamRebornEnergyIntegration(IStrictEnergyHandler handler) {
+    public TechRebornEnergyIntegration(IStrictEnergyHandler handler) {
         this.handler = handler;
     }
 
     public static EnergyStorage createWrapper(IStrictEnergyHandler storage) {
-        if(storage instanceof TeamRebornStrictEnergyHandler integration) {
+        if (storage == null) {
+            return null;
+        }
+        if(storage instanceof TechRebornStrictEnergyHandler integration) {
             return integration.storage;
         } else {
-            return new TeamRebornEnergyIntegration(storage);
+            return new TechRebornEnergyIntegration(storage);
         }
     }
 
@@ -27,7 +30,7 @@ public class TeamRebornEnergyIntegration implements EnergyStorage {
         if (maxReceive <= 0) {
             return 0;
         }
-        long toInsert = UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertFrom(maxReceive);
+        long toInsert = UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertFrom(maxReceive).longValue();
         try(Transaction inner = t.openNested()) {
             //Before we can actually execute it we need to simulate to calculate how much we can actually insert
             FloatingLong simulatedRemainder = handler.insertEnergy(FloatingLong.create(toInsert), t);
@@ -53,7 +56,7 @@ public class TeamRebornEnergyIntegration implements EnergyStorage {
             return 0;
         }
         FloatingLong inserted = FloatingLong.create(toInsert).subtract(remainder);
-        return UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertToAsInt(inserted.longValue());
+        return UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertToAsInt(inserted);
     }
 
     @Override
@@ -61,7 +64,7 @@ public class TeamRebornEnergyIntegration implements EnergyStorage {
         if (maxExtract <= 0) {
             return 0;
         }
-        FloatingLong toExtract = UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertFrom(FloatingLong.create(maxExtract));
+        FloatingLong toExtract = UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertFrom(FloatingLong.create(maxExtract));
         try(Transaction inner = t.openNested()) {
             //Before we can actually execute it we need to simulate to calculate how much we can actually extract in our other units
             FloatingLong simulatedExtracted = handler.extractEnergy(toExtract, inner);
@@ -78,18 +81,18 @@ public class TeamRebornEnergyIntegration implements EnergyStorage {
             inner.abort();
         }
         FloatingLong extracted = handler.extractEnergy(toExtract, t);
-        return UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertToAsInt(extracted.longValue());
+        return UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertToAsInt(extracted);
     }
 
     private FloatingLong convertToAndBack(FloatingLong value) {
-        return FloatingLong.create(UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertFrom(UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertTo(value.longValue())));
+        return UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertFrom(UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertTo(value));
     }
 
     @Override
     public long getAmount() {
         long energy = 0;
         for (int container = 0, containers = handler.getEnergyContainerCount(); container < containers; container++) {
-            long total = UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertTo(handler.getEnergy(container).longValue());
+            long total = UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertTo(handler.getEnergy(container)).longValue();
             if (total > Long.MAX_VALUE - energy) {
                 //Ensure we don't overflow
                 return Long.MAX_VALUE;
@@ -103,7 +106,7 @@ public class TeamRebornEnergyIntegration implements EnergyStorage {
     public long getCapacity() {
         long maxEnergy = 0;
         for (int container = 0, containers = handler.getEnergyContainerCount(); container < containers; container++) {
-            long max = UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.convertTo(handler.getMaxEnergy(container).longValue());
+            long max = UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.convertTo(handler.getMaxEnergy(container)).longValue();
             if (max > Long.MAX_VALUE - maxEnergy) {
                 //Ensure we don't overflow
                 return Long.MAX_VALUE;

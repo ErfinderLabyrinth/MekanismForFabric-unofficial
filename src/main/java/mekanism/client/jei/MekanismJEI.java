@@ -31,8 +31,8 @@ import mekanism.client.jei.ChemicalStackHelper.SlurryStackHelper;
 import mekanism.client.jei.machine.*;
 import mekanism.common.Mekanism;
 import mekanism.common.MekanismLang;
+import mekanism.common.capabilities.Capabilities;
 import mekanism.common.config.MekanismConfig;
-import mekanism.common.integration.energy.teamreborn.TeamRebornEnergyIntegration;
 import mekanism.common.inventory.container.entity.robit.CraftingRobitContainer;
 import mekanism.common.inventory.container.item.PortableQIODashboardContainer;
 import mekanism.common.inventory.container.tile.QIODashboardContainer;
@@ -68,7 +68,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.NotNull;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.*;
 
@@ -151,24 +150,16 @@ public class MekanismJEI implements IModPlugin {
 
     private static String getEnergyComponent(ItemStack stack) {
 //        Optional<IStrictEnergyHandler> capability = stack.getCapability(Capabilities.STRICT_ENERGY).resolve();
-        EnergyStorage storage = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
-        if (storage != null) {
+        IStrictEnergyHandler energyHandlerItem = ContainerItemContext.withConstant(stack).find(Capabilities.STRICT_ENERGY_ITEM);
+        if (energyHandlerItem != null) {
             String component = "";
-            if (storage instanceof TeamRebornEnergyIntegration teamRebornEnergyIntegration) {
-                IStrictEnergyHandler handler = teamRebornEnergyIntegration.getHandler();
-                int containers = handler.getEnergyContainerCount();
-                for (int container = 0; container < containers; container++) {
-                    FloatingLong neededEnergy = handler.getNeededEnergy(container);
-                    if (neededEnergy.isZero()) {
-                        component = addInterpretation(component, "filled");
-                    } else if (containers > 1) {
-                        component = addInterpretation(component, "empty");
-                    }
-                }
-            }else {
-                long needed = storage.getCapacity() - storage.getAmount();
-                if (needed == 0) {
+            int containers = energyHandlerItem.getEnergyContainerCount();
+            for (int container = 0; container < containers; container++) {
+                FloatingLong neededEnergy = energyHandlerItem.getNeededEnergy(container);
+                if (neededEnergy.isZero()) {
                     component = addInterpretation(component, "filled");
+                } else if (containers > 1) {
+                    component = addInterpretation(component, "empty");
                 }
             }
             return component;
@@ -196,7 +187,7 @@ public class MekanismJEI implements IModPlugin {
             //Handle items
             ItemStack itemStack = itemProvider.getItemStack();
             ContainerItemContext context = ContainerItemContext.withConstant(itemStack);
-            if (context.find(EnergyStorage.ITEM) != null || itemStack.getItem() instanceof IGasHandler ||
+            if (context.find(Capabilities.STRICT_ENERGY_ITEM) != null || itemStack.getItem() instanceof IGasHandler ||
                     itemStack.getItem() instanceof IInfusionHandler || itemStack.getItem() instanceof IPigmentHandler ||
                     itemStack.getItem() instanceof ISlurryHandler || context.find(FluidStorage.ITEM) != null) {
                 registry.registerSubtypeInterpreter(VanillaTypes.ITEM_STACK, itemProvider.asItem(), MEKANISM_NBT_INTERPRETER);

@@ -1,8 +1,11 @@
 package mekanism.common.item;
 
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import mekanism.api.AutomationType;
 import mekanism.api.MekanismAPI;
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.heat.IHeatHandler;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.text.EnumColor;
 import mekanism.api.text.ILangEntry;
 import mekanism.api.text.TextComponentUtil;
@@ -15,9 +18,9 @@ import mekanism.common.lib.transmitter.TransmitterNetworkRegistry;
 import mekanism.common.tile.transmitter.TileEntityTransmitter;
 import mekanism.common.util.EnumUtils;
 import mekanism.common.util.MekanismUtils;
+import mekanism.common.util.StorageUtils;
 import mekanism.common.util.UnitDisplayUtils.TemperatureUnit;
 import mekanism.common.util.WorldUtils;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,7 +32,6 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.NotNull;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.Set;
 
@@ -58,10 +60,10 @@ public class ItemNetworkReader extends ItemEnergized {
             BlockEntity tile = WorldUtils.getTileEntity(world, pos);
             if (tile != null) {
                 if (!player.isCreative()) {
-                    long energyPerUse = MekanismConfig.COMMON.gear.networkReaderEnergyUsage;
-                    EnergyStorage energyContainer = ContainerItemContext.forPlayerInteraction(player, context.getHand()).find(EnergyStorage.ITEM);
+                    FloatingLong energyPerUse = MekanismConfig.COMMON.gear.networkReaderEnergyUsage;
+                    IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(context.getItemInHand(), 0);
                     try(Transaction t=Transaction.openOuter()) {
-                        if (energyContainer == null || energyContainer.extract(energyPerUse, t) < energyPerUse) {
+                        if (energyContainer == null || energyContainer.extract(energyPerUse, t, AutomationType.MANUAL).smallerThan(energyPerUse)) {
                             return InteractionResult.FAIL;
                         }
                         t.commit();

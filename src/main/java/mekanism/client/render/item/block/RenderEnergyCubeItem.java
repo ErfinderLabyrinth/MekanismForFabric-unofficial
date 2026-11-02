@@ -69,7 +69,7 @@ public class RenderEnergyCubeItem extends MekanismISTER {
                 return model.getQuads(state, direction, random);
             }
         }));
-        double energyPercentage = (double) StorageUtils.getStoredEnergyFromNBT(stack) / tier.getMaxEnergy();
+        double energyPercentage = StorageUtils.getStoredEnergyFromNBT(stack).divideToLevel(tier.getMaxEnergy());
         if (energyPercentage > 0) {
             float ticks = Minecraft.getInstance().levelRenderer.ticks + MekanismRenderer.getPartialTick();
             float scaledTicks = 4 * ticks;

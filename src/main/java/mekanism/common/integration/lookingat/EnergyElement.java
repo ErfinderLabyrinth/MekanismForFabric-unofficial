@@ -1,5 +1,6 @@
 package mekanism.common.integration.lookingat;
 
+import mekanism.api.math.FloatingLong;
 import mekanism.client.render.MekanismRenderer;
 import mekanism.common.util.text.EnergyDisplay;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -7,10 +8,10 @@ import net.minecraft.network.chat.Component;
 
 public class EnergyElement extends LookingAtElement {
 
-    protected final long energy;
-    protected final long maxEnergy;
+    protected final FloatingLong energy;
+    protected final FloatingLong maxEnergy;
 
-    public EnergyElement(long energy, long maxEnergy) {
+    public EnergyElement(FloatingLong energy, FloatingLong maxEnergy) {
         super(0xFF000000, 0xFFFFFF);
         this.energy = energy;
         this.maxEnergy = maxEnergy;
@@ -18,17 +19,17 @@ public class EnergyElement extends LookingAtElement {
 
     @Override
     public int getScaledLevel(int level) {
-        if (energy == Long.MAX_VALUE) {
+        if (energy.equals(FloatingLong.MAX_VALUE)) {
             return level;
         }
-        return (int) (level * (double)energy / (double)maxEnergy);
+        return (int) (level * energy.divideToLevel(maxEnergy));
     }
 
-    public long getEnergy() {
+    public FloatingLong getEnergy() {
         return energy;
     }
 
-    public long getMaxEnergy() {
+    public FloatingLong getMaxEnergy() {
         return maxEnergy;
     }
 

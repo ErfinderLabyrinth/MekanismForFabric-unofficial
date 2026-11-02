@@ -31,7 +31,7 @@ public class GuiVerticalPowerBar extends GuiBar<IBarInfoHandler> {
 
             @Override
             public double getLevel() {
-                return (double)container.getEnergy() / container.getMaxEnergy();
+                return container.getEnergy().divideToLevel(container.getMaxEnergy());
             }
         }, x, y, desiredHeight);
     }

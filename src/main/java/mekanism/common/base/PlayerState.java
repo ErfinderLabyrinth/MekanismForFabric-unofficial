@@ -3,6 +3,7 @@ package mekanism.common.base;
 import mekanism.api.functions.FloatSupplier;
 import mekanism.api.gear.IModule;
 import mekanism.api.gear.IModuleHelper;
+import mekanism.api.math.FloatingLong;
 import mekanism.client.MekanismClient;
 import mekanism.client.sound.PlayerSound.SoundType;
 import mekanism.client.sound.SoundHandler;
@@ -285,10 +286,10 @@ public class PlayerState {
                 //If the player is actively flying (not just allowed to), and has the gravitational modulator ready then apply movement boost if active, and use energy
                 IModule<ModuleGravitationalModulatingUnit> module = IModuleHelper.INSTANCE.load(player.getItemBySlot(EquipmentSlot.CHEST), MekanismModules.GRAVITATIONAL_MODULATING_UNIT);
                 if (module != null) {//Should not be null but double check
-                    long usage = MekanismConfig.COMMON.gear.mekaSuitEnergyUsageGravitationalModulation;
+                    FloatingLong usage = MekanismConfig.COMMON.gear.mekaSuitEnergyUsageGravitationalModulation;
                     GameEventRegistryObject<GameEvent> gameEvent = MekanismGameEvents.GRAVITY_MODULATE;
                     if (Mekanism.keyMap.has(player.getUUID(), KeySync.BOOST)) {
-                        long boostUsage = usage * 4;
+                        FloatingLong boostUsage = usage.multiply(4);
                         if (module.canUseEnergy(player, boostUsage, false)) {
                             float boost = module.getCustomInstance().getBoost();
                             if (boost > 0) {

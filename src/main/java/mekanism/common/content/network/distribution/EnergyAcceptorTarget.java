@@ -1,18 +1,19 @@
 package mekanism.common.content.network.distribution;
 
+import mekanism.api.energy.IStrictEnergyHandler;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.lib.distribution.SplitInfo;
 import mekanism.common.lib.distribution.Target;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.Collection;
 
-public class EnergyAcceptorTarget extends Target<EnergyStorage, Long, Long> {
+public class EnergyAcceptorTarget extends Target<IStrictEnergyHandler, FloatingLong, FloatingLong> {
 
     public EnergyAcceptorTarget() {
     }
 
-    public EnergyAcceptorTarget(Collection<EnergyStorage> allHandlers) {
+    public EnergyAcceptorTarget(Collection<IStrictEnergyHandler> allHandlers) {
         super(allHandlers);
     }
 
@@ -21,17 +22,17 @@ public class EnergyAcceptorTarget extends Target<EnergyStorage, Long, Long> {
     }
 
     @Override
-    protected void acceptAmount(EnergyStorage handler, SplitInfo<Long> splitInfo, Long amount) {
+    protected void acceptAmount(IStrictEnergyHandler handler, SplitInfo<FloatingLong> splitInfo, FloatingLong amount) {
         try(Transaction t=Transaction.openOuter()) {
-            splitInfo.send(handler.insert(amount, t));
+            splitInfo.send(handler.insertEnergy(amount, t));
             t.commit();
         }
     }
 
     @Override
-    protected Long simulate(EnergyStorage handler, Long energyToSend) {
+    protected FloatingLong simulate(IStrictEnergyHandler handler, FloatingLong energyToSend) {
         try(Transaction t=Transaction.openOuter()) {
-            return handler.insert(energyToSend, t);
+            return handler.insertEnergy(energyToSend, t);
         }
     }
 }

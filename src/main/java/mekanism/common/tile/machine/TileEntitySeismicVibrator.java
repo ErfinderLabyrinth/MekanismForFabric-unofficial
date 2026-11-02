@@ -2,9 +2,11 @@ package mekanism.common.tile.machine;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import mekanism.api.AutomationType;
 import mekanism.api.IConfigCardAccess;
 import mekanism.api.IContentsListener;
 import mekanism.api.RelativeSide;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.Mekanism;
 import mekanism.common.capabilities.energy.MachineEnergyContainer;
 import mekanism.common.capabilities.holder.energy.EnergyContainerHelper;
@@ -72,9 +74,9 @@ public class TileEntitySeismicVibrator extends TileEntityMekanism implements IBo
         super.onUpdateServer();
         energySlot.fillContainerOrConvert();
         if (MekanismUtils.canFunction(this)) {
-            long energyPerTick = energyContainer.getEnergyPerTick();
+            FloatingLong energyPerTick = energyContainer.getEnergyPerTick();
             try(Transaction t=Transaction.openOuter()) {
-                if (energyContainer.extract(energyPerTick, t) == energyPerTick) {
+                if (energyContainer.extract(energyPerTick, t, AutomationType.INTERNAL).equals(energyPerTick)) {
                     setActive(true);
                     t.commit();
                     if (ticker % 40 == 0) {//Every two seconds allow for a new vibration to be sent

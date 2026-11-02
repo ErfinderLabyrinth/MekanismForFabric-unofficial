@@ -21,8 +21,7 @@ class EnergyConversionHelperAccessTest {
         int energyUnitCount = EnergyUnit.values().length;
         //Validate everything references the correct one
         int types = assertEquals(EnergyUnit.JOULES, IEnergyConversionHelper.INSTANCE.jouleConversion());
-        types += assertEquals(EnergyUnit.FORGE_ENERGY, IEnergyConversionHelper.INSTANCE.feConversion());
-        types += assertEquals(EnergyUnit.ELECTRICAL_UNITS, IEnergyConversionHelper.INSTANCE.euConversion());
+        types += assertEquals(EnergyUnit.TECH_REBORN_ENERGY, IEnergyConversionHelper.INSTANCE.techRebornConversion());
         //And finally validate that we actually have a test for every type
         Assertions.assertEquals(energyUnitCount, types);
     }

@@ -7,7 +7,9 @@ import mekanism.common.tile.TileEntityQuantumEntangloporter;
 import net.minecraft.core.Direction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
+
+import java.util.Collections;
+import java.util.List;
 
 public class QuantumEntangloporterEnergyContainerHolder extends QuantumEntangloporterConfigHolder<IEnergyContainer> implements IEnergyContainerHolder {
 
@@ -20,8 +22,9 @@ public class QuantumEntangloporterEnergyContainerHolder extends QuantumEntanglop
         return TransmissionType.ENERGY;
     }
 
+    @NotNull
     @Override
-    public @NotNull EnergyStorage getEnergyContainers(@Nullable Direction side) {
-        return entangloporter.hasFrequency() ? entangloporter.getFreq().getEnergyContainers(side).get(0) : EnergyStorage.EMPTY;
+    public List<IEnergyContainer> getEnergyContainers(@Nullable Direction side) {
+        return entangloporter.hasFrequency() ? entangloporter.getFreq().getEnergyContainers(side) : Collections.emptyList();
     }
 }

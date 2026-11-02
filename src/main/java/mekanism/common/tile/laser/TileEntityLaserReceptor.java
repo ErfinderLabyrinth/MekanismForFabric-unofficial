@@ -2,6 +2,7 @@ package mekanism.common.tile.laser;
 
 import mekanism.api.AutomationType;
 import mekanism.api.lasers.ILaserReceptor;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.providers.IBlockProvider;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
@@ -15,7 +16,7 @@ public abstract class TileEntityLaserReceptor extends TileEntityBasicLaser imple
     }
 
     @Override
-    public void receiveLaserEnergy(long energy) {
+    public void receiveLaserEnergy(FloatingLong energy) {
         try(Transaction t = Transaction.openOuter()) {
             energyContainer.insert(energy, t, AutomationType.INTERNAL);
             t.commit();

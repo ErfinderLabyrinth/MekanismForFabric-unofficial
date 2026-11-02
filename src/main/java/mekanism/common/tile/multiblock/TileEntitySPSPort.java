@@ -1,5 +1,6 @@
 package mekanism.common.tile.multiblock;
 
+import mekanism.api.AutomationType;
 import mekanism.api.IContentsListener;
 import mekanism.api.chemical.gas.Gas;
 import mekanism.api.chemical.gas.GasStack;
@@ -50,7 +51,7 @@ public class TileEntitySPSPort extends TileEntitySPSCasing implements IMultibloc
             }
             if (!energyContainer.isEmpty() && multiblock.canSupplyCoilEnergy(this)) {
                 try(Transaction t=Transaction.openOuter()) {
-                    multiblock.supplyCoilEnergy(this, energyContainer.extract(energyContainer.getEnergy(), t));
+                    multiblock.supplyCoilEnergy(this, energyContainer.extract(energyContainer.getEnergy(), t, AutomationType.INTERNAL));
                     t.commit();
                 }
             }

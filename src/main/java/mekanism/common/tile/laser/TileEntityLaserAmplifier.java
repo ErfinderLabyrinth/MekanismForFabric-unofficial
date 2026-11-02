@@ -5,6 +5,7 @@ import mekanism.api.IContentsListener;
 import mekanism.api.IIncrementalEnum;
 import mekanism.api.NBTConstants;
 import mekanism.api.annotations.NothingNullByDefault;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.math.MathUtils;
 import mekanism.api.text.IHasTranslationKey;
 import mekanism.api.text.ILangEntry;
@@ -17,6 +18,7 @@ import mekanism.common.integration.computer.ComputerException;
 import mekanism.common.integration.computer.annotation.ComputerMethod;
 import mekanism.common.inventory.container.MekanismContainer;
 import mekanism.common.inventory.container.sync.SyncableEnum;
+import mekanism.common.inventory.container.sync.SyncableFloatingLong;
 import mekanism.common.inventory.container.sync.SyncableInt;
 import mekanism.common.inventory.container.sync.SyncableLong;
 import mekanism.common.registries.MekanismBlocks;
@@ -31,8 +33,8 @@ import org.jetbrains.annotations.Nullable;
 
 public class TileEntityLaserAmplifier extends TileEntityLaserReceptor implements IHasMode, IConfigCardAccess {
 
-    private long minThreshold = 0;
-    private long maxThreshold = MekanismConfig.COMMON.storage.laserAmplifier;
+    private FloatingLong minThreshold = FloatingLong.ZERO;
+    private FloatingLong maxThreshold = MekanismConfig.COMMON.storage.laserAmplifier;
     private int ticks = 0;
     private int delay = 0;
     private boolean emittingRedstone;
@@ -67,12 +69,12 @@ public class TileEntityLaserAmplifier extends TileEntityLaserReceptor implements
     }
 
     private boolean shouldFire() {
-        return ticks >= delay && Long.compare(energyContainer.getEnergy(), minThreshold) >= 0 && MekanismUtils.canFunction(this);
+        return ticks >= delay && energyContainer.getEnergy().compareTo(minThreshold) >= 0 && MekanismUtils.canFunction(this);
     }
 
     @Override
-    protected long toFire() {
-        return shouldFire() ? Long.min(super.toFire(), maxThreshold) : 0;
+    protected FloatingLong toFire() {
+        return shouldFire() ? super.toFire().min(maxThreshold) : FloatingLong.ZERO;
     }
 
     @Override
@@ -114,24 +116,24 @@ public class TileEntityLaserAmplifier extends TileEntityLaserReceptor implements
         setChanged();
     }
 
-    public void setMinThresholdFromPacket(long target) {
+    public void setMinThresholdFromPacket(FloatingLong target) {
         if (updateMinThreshold(target)) {
             markForSave();
         }
     }
 
-    public void setMaxThresholdFromPacket(long target) {
+    public void setMaxThresholdFromPacket(FloatingLong target) {
         if (updateMaxThreshold(target)) {
             markForSave();
         }
     }
 
-    private boolean updateMinThreshold(long target) {
-        long threshold = getThreshold(target);
-        if (minThreshold != threshold) {
+    private boolean updateMinThreshold(FloatingLong target) {
+        FloatingLong threshold = getThreshold(target);
+        if (!minThreshold.equals(threshold)) {
             minThreshold = threshold;
             //If the min threshold is greater than the max threshold, update max threshold
-            if (minThreshold > maxThreshold) {
+            if (minThreshold.greaterThan(maxThreshold)) {
                 maxThreshold = minThreshold;
             }
             return true;
@@ -139,13 +141,13 @@ public class TileEntityLaserAmplifier extends TileEntityLaserReceptor implements
         return false;
     }
 
-    private boolean updateMaxThreshold(long target) {
+    private boolean updateMaxThreshold(FloatingLong target) {
         //Cap threshold at max energy capacity
-        long threshold = getThreshold(target);
-        if (maxThreshold != threshold) {
+        FloatingLong threshold = getThreshold(target);
+        if (!maxThreshold.equals(threshold)) {
             maxThreshold = threshold;
             //If the max threshold is smaller than the min threshold, update min threshold
-            if (maxThreshold < minThreshold) {
+            if (maxThreshold.smallerThan(minThreshold)) {
                 minThreshold = maxThreshold;
             }
             return true;
@@ -153,16 +155,16 @@ public class TileEntityLaserAmplifier extends TileEntityLaserReceptor implements
         return false;
     }
 
-    private long getThreshold(long target) {
-        long maxEnergy = energyContainer.getMaxEnergy();
-        return target <= maxEnergy ? target : maxEnergy;
+    private FloatingLong getThreshold(FloatingLong target) {
+        FloatingLong maxEnergy = energyContainer.getMaxEnergy();
+        return target.smallerOrEqual(maxEnergy) ? target : maxEnergy.copyAsConst();
     }
 
     @Override
     protected void loadGeneralPersistentData(CompoundTag data) {
         super.loadGeneralPersistentData(data);
-        NBTUtils.setLongIfPresent(data, NBTConstants.MIN, this::updateMinThreshold);
-        NBTUtils.setLongIfPresent(data, NBTConstants.MAX, this::updateMaxThreshold);
+        NBTUtils.setFloatingLongIfPresent(data, NBTConstants.MIN, this::updateMinThreshold);
+        NBTUtils.setFloatingLongIfPresent(data, NBTConstants.MAX, this::updateMaxThreshold);
         NBTUtils.setIntIfPresent(data, NBTConstants.TIME, value -> delay = value);
         NBTUtils.setEnumIfPresent(data, NBTConstants.OUTPUT_MODE, RedstoneOutput::byIndexStatic, mode -> outputMode = mode);
     }
@@ -170,8 +172,8 @@ public class TileEntityLaserAmplifier extends TileEntityLaserReceptor implements
     @Override
     protected void addGeneralPersistentData(CompoundTag data) {
         super.addGeneralPersistentData(data);
-        data.putLong(NBTConstants.MIN, minThreshold);
-        data.putLong(NBTConstants.MAX, maxThreshold);
+        data.putString(NBTConstants.MIN, minThreshold.toString());
+        data.putString(NBTConstants.MAX, maxThreshold.toString());
         data.putInt(NBTConstants.TIME, delay);
         NBTUtils.writeEnum(data, NBTConstants.OUTPUT_MODE, outputMode);
     }
@@ -192,20 +194,20 @@ public class TileEntityLaserAmplifier extends TileEntityLaserReceptor implements
     }
 
     @ComputerMethod
-    public long getMinThreshold() {
+    public FloatingLong getMinThreshold() {
         return minThreshold;
     }
 
     @ComputerMethod
-    public long getMaxThreshold() {
+    public FloatingLong getMaxThreshold() {
         return maxThreshold;
     }
 
     @Override
     public void addContainerTrackers(MekanismContainer container) {
         super.addContainerTrackers(container);
-        container.track(SyncableLong.create(this::getMinThreshold, value -> minThreshold = value));
-        container.track(SyncableLong.create(this::getMaxThreshold, value -> maxThreshold = value));
+        container.track(SyncableFloatingLong.create(this::getMinThreshold, value -> minThreshold = value));
+        container.track(SyncableFloatingLong.create(this::getMaxThreshold, value -> maxThreshold = value));
         container.track(SyncableInt.create(this::getDelay, value -> delay = value));
         container.track(SyncableEnum.create(RedstoneOutput::byIndexStatic, RedstoneOutput.OFF, this::getOutputMode, value -> outputMode = value));
     }
@@ -230,13 +232,13 @@ public class TileEntityLaserAmplifier extends TileEntityLaserReceptor implements
     }
 
     @ComputerMethod(requiresPublicSecurity = true)
-    void setMinThreshold(long threshold) throws ComputerException {
+    void setMinThreshold(FloatingLong threshold) throws ComputerException {
         validateSecurityIsPublic();
         setMinThresholdFromPacket(threshold);
     }
 
     @ComputerMethod(requiresPublicSecurity = true)
-    void setMaxThreshold(long threshold) throws ComputerException {
+    void setMaxThreshold(FloatingLong threshold) throws ComputerException {
         validateSecurityIsPublic();
         setMaxThresholdFromPacket(threshold);
     }

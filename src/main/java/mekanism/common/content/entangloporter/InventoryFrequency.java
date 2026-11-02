@@ -1,20 +1,19 @@
 package mekanism.common.content.entangloporter;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import mekanism.api.Coord4D;
-import mekanism.api.FluidStack;
-import mekanism.api.IContentsListener;
-import mekanism.api.NBTConstants;
+import mekanism.api.*;
 import mekanism.api.chemical.*;
 import mekanism.api.chemical.gas.IGasTank;
 import mekanism.api.chemical.infuse.IInfusionTank;
 import mekanism.api.chemical.pigment.IPigmentTank;
 import mekanism.api.chemical.slurry.ISlurryTank;
 import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.fluid.IExtendedFluidTank;
 import mekanism.api.heat.HeatAPI;
 import mekanism.api.heat.IHeatCapacitor;
 import mekanism.api.inventory.IInventorySlot;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.capabilities.energy.BasicEnergyContainer;
 import mekanism.common.capabilities.fluid.BasicFluidTank;
 import mekanism.common.capabilities.heat.BasicHeatCapacitor;
@@ -23,6 +22,7 @@ import mekanism.common.config.MekanismConfig;
 import mekanism.common.content.network.distribution.ChemicalHandlerTarget;
 import mekanism.common.content.network.distribution.EnergyAcceptorTarget;
 import mekanism.common.content.network.distribution.FluidHandlerTarget;
+import mekanism.common.integration.energy.EnergyCompatUtils;
 import mekanism.common.inventory.slot.EntangloporterInventorySlot;
 import mekanism.common.lib.frequency.Frequency;
 import mekanism.common.lib.frequency.FrequencyType;
@@ -41,7 +41,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.*;
 import java.util.function.BiConsumer;
@@ -124,7 +123,7 @@ public class InventoryFrequency extends Frequency implements /*IMekanismInventor
     @Override
     public void write(FriendlyByteBuf buffer) {
         super.write(buffer);
-        buffer.writeLong(storedEnergy.getEnergy());
+        storedEnergy.getEnergy().writeToBuffer(buffer);
         buffer.writeNbt(storedFluid.getFluid().variant().toNbt());
         buffer.writeLong(storedFluid.getFluid().amount());
         ChemicalUtils.writeChemicalStack(buffer, storedGas.getStack());
@@ -139,7 +138,7 @@ public class InventoryFrequency extends Frequency implements /*IMekanismInventor
     protected void read(FriendlyByteBuf dataStream) {
         super.read(dataStream);
         presetVariables();
-        storedEnergy.setEnergy(dataStream.readLong());
+        storedEnergy.setEnergy(FloatingLong.readFromBuffer(dataStream));
         FluidVariant variant = FluidVariant.fromNbt(dataStream.readNbt());
         long amount = dataStream.readLong();
         storedFluid.setStack(new FluidStack(variant, amount));
@@ -284,27 +283,27 @@ public class InventoryFrequency extends Frequency implements /*IMekanismInventor
     }
 
     private void addEnergyTransferHandler(Map<TransmissionType, BiConsumer<BlockEntity, Direction>> typesToEject, List<Runnable> transferHandlers, int expected) {
-        long toSend;
-        try(Transaction t = Transaction.openOuter()) {
-            toSend = storedEnergy.extract(storedEnergy.getMaxEnergy(), t);
+        FloatingLong toSend;
+        try (Transaction t = Transaction.openOuter()) {
+            toSend = storedEnergy.extract(storedEnergy.getMaxEnergy(), t, AutomationType.INTERNAL);
         }
-        if (toSend != 0) {
+        if (!toSend.isZero()) {
             EnergyAcceptorTarget target = new EnergyAcceptorTarget(expected);
             typesToEject.put(TransmissionType.ENERGY, (tile, side) -> {
-                EnergyStorage energyHandler = EnergyStorage.SIDED.find(tile.getLevel(), tile.getBlockPos(), side.getOpposite());
+                IStrictEnergyHandler energyHandler = EnergyCompatUtils.getStrictEnergyHandler(tile.getLevel(), tile.getBlockPos(), side.getOpposite());
                 if (energyHandler != null) {
                     target.addHandler(energyHandler);
                 }
             });
             transferHandlers.add(() -> {
                 if (target.getHandlerCount() > 0) {
-                    long amountToExtract = EmitUtils.sendToAcceptors(target, toSend);
-                    try(Transaction t = Transaction.openOuter()) {
-                        storedEnergy.extract(amountToExtract, t);
+                    try (Transaction t = Transaction.openOuter()) {
+                        storedEnergy.extract(EmitUtils.sendToAcceptors(target, toSend), t, AutomationType.INTERNAL);
                         t.commit();
                     }
                 }
             });
+
         }
     }
 

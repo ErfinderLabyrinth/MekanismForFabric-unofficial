@@ -3,7 +3,6 @@ package mekanism.client.model.composite;
 import com.mojang.datafixers.util.Either;
 import mekanism.client.mixinhelper.RenderTypeHolder;
 import mekanism.client.model.CustomGeometry;
-import mekanism.common.registration.impl.CreativeTabDeferredRegister;
 import net.minecraft.client.renderer.block.model.BlockElement;
 import net.minecraft.client.renderer.block.model.BlockModel;
 import net.minecraft.client.renderer.block.model.ItemOverrides;

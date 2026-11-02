@@ -33,7 +33,7 @@ public class TileEntityWindGenerator extends TileEntityGenerator implements IBou
     public static final float SPEED_SCALED = 256F / SPEED;
 
     private double angle;
-    private long currentMultiplier = 0;
+    private FloatingLong currentMultiplier = FloatingLong.ZERO;
     private boolean isBlacklistDimension;
     @WrappingComputerMethod(wrapper = ComputerIInventorySlotWrapper.class, methodNames = "getEnergyItem", docPlaceholder = "energy item slot")
     EnergyInventorySlot energySlot;
@@ -66,11 +66,11 @@ public class TileEntityWindGenerator extends TileEntityGenerator implements IBou
         if (ticker % 20 == 0) {
             // Recalculate the current multiplier once a second
             currentMultiplier = getMultiplier();
-            setActive(MekanismUtils.canFunction(this) && currentMultiplier != 0);
+            setActive(MekanismUtils.canFunction(this) && !currentMultiplier.isZero());
         }
-        if (currentMultiplier != 0 && MekanismUtils.canFunction(this) && getEnergyContainer().getNeeded() != 0) {
+        if (!currentMultiplier.isZero() && MekanismUtils.canFunction(this) && !getEnergyContainer().getNeeded().isZero()) {
             try(Transaction t = Transaction.openOuter()) {
-                getEnergyContainer().insert(MekanismGeneratorsConfig.generators.windGenerationMin * currentMultiplier, t, AutomationType.INTERNAL);
+                getEnergyContainer().insert(MekanismGeneratorsConfig.generators.windGenerationMin.multiply(currentMultiplier), t, AutomationType.INTERNAL);
                 t.commit();
             }
         }
@@ -87,7 +87,7 @@ public class TileEntityWindGenerator extends TileEntityGenerator implements IBou
     /**
      * Determines the current output multiplier, taking sky visibility and height into account.
      **/
-    private long getMultiplier() {
+    private FloatingLong getMultiplier() {
         if (level != null) {
             BlockPos top = getBlockPos().above(4);
             if (level.getFluidState(top).isEmpty() && level.canSeeSky(top)) {
@@ -96,14 +96,14 @@ public class TileEntityWindGenerator extends TileEntityGenerator implements IBou
                 int minY = Math.max(MekanismGeneratorsConfig.generators.windGenerationMinY, level.getMinBuildHeight());
                 int maxY = Math.min(MekanismGeneratorsConfig.generators.windGenerationMaxY, level.dimensionType().logicalHeight());
                 float clampedY = Math.min(maxY, Math.max(minY, top.getY()));
-                long minG = MekanismGeneratorsConfig.generators.windGenerationMin;
-                long maxG = MekanismGeneratorsConfig.generators.windGenerationMax;
-                long slope = (maxG - minG) / (maxY - minY);
-                long toGen = (long) (minG + (slope * (clampedY - minY)));
-                return toGen / minG;
+                FloatingLong minG = MekanismGeneratorsConfig.generators.windGenerationMin;
+                FloatingLong maxG = MekanismGeneratorsConfig.generators.windGenerationMax;
+                FloatingLong slope = maxG.subtract(minG).divide(maxY - minY);
+                FloatingLong toGen = minG.add(slope.multiply(clampedY - minY));
+                return toGen.divide(minG);
             }
         }
-        return 0;
+        return FloatingLong.ZERO;
     }
 
     @Override
@@ -118,7 +118,7 @@ public class TileEntityWindGenerator extends TileEntityGenerator implements IBou
         }
     }
 
-    public long getCurrentMultiplier() {
+    public FloatingLong getCurrentMultiplier() {
         return currentMultiplier;
     }
 
@@ -144,7 +144,7 @@ public class TileEntityWindGenerator extends TileEntityGenerator implements IBou
     @Override
     public void addContainerTrackers(MekanismContainer container) {
         super.addContainerTrackers(container);
-        container.track(SyncableLong.create(this::getCurrentMultiplier, value -> currentMultiplier = value));
+        container.track(SyncableFloatingLong.create(this::getCurrentMultiplier, value -> currentMultiplier = value));
         container.track(SyncableBoolean.create(this::isBlacklistDimension, value -> isBlacklistDimension = value));
     }
 
@@ -157,8 +157,8 @@ public class TileEntityWindGenerator extends TileEntityGenerator implements IBou
 
     //Methods relating to IComputerTile
     @Override
-    long getProductionRate() {
-        return getActive() ? MekanismGeneratorsConfig.generators.windGenerationMin * getCurrentMultiplier() : 0;
+    FloatingLong getProductionRate() {
+        return getActive() ? MekanismGeneratorsConfig.generators.windGenerationMin.multiply(getCurrentMultiplier()) : FloatingLong.ZERO;
     }
     //End methods IComputerTile
 }

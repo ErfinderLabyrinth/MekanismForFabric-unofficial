@@ -20,7 +20,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
-import java.util.function.Predicate;
 
 @NothingNullByDefault
 public class FluidInventorySlot extends BasicInventorySlot implements IFluidHandlerSlot {

@@ -1,26 +1,18 @@
 package mekanism.common.capabilities.resolver.manager;
 
 import mekanism.api.annotations.NothingNullByDefault;
-import mekanism.api.energy.IStrictEnergyHandler;
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.common.capabilities.holder.energy.IEnergyContainerHolder;
 import net.minecraft.core.Direction;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.Collections;
-import java.util.EnumMap;
-import java.util.Map;
+import java.util.List;
 
 @NothingNullByDefault
 public class EnergyHandlerManager {
-
-    private final Map<Direction, EnergyStorage> cachedCapabilities;
-    private final @Nullable EnergyStorage cachedReadOnlyCapabilities;
-    private final Map<Direction, IStrictEnergyHandler> handlers;
     //private final ISidedStrictEnergyHandler baseHandler;
     private final boolean canHandle;
-    @Nullable
-    private IStrictEnergyHandler readOnlyHandler;
     @Nullable
     private final IEnergyContainerHolder holder;
 
@@ -28,23 +20,14 @@ public class EnergyHandlerManager {
         this.holder = holder;
         this.canHandle = this.holder != null;
         //this.baseHandler = baseHandler;
-        if (this.canHandle) {
-            handlers = new EnumMap<>(Direction.class);
-            cachedCapabilities = new EnumMap<>(Direction.class);
-            cachedReadOnlyCapabilities = null;
-        } else {
-            handlers = Collections.emptyMap();
-            cachedCapabilities = Collections.emptyMap();
-            cachedReadOnlyCapabilities = null;
-        }
     }
 
     public boolean canHandle() {
         return canHandle;
     }
 
-    public EnergyStorage getContainer(@Nullable Direction side) {
-        return canHandle() ? holder.getEnergyContainers(side) : EnergyStorage.EMPTY;
+    public List<IEnergyContainer> getContainers(@Nullable Direction side) {
+        return canHandle() ? holder.getEnergyContainers(side) : Collections.emptyList();
     }
 
     public @Nullable IEnergyContainerHolder getHolder() {

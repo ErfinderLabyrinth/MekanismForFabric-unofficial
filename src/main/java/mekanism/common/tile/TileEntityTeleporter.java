@@ -1,14 +1,15 @@
 package mekanism.common.tile;
 
-import com.google.common.math.LongMath;
 import it.unimi.dsi.fastutil.longs.Long2ObjectArrayMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2BooleanMap;
 import it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import mekanism.api.AutomationType;
 import mekanism.api.Coord4D;
 import mekanism.api.IContentsListener;
 import mekanism.api.NBTConstants;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.text.EnumColor;
 import mekanism.common.Mekanism;
 import mekanism.common.advancements.MekanismCriteriaTriggers;
@@ -231,12 +232,12 @@ public class TileEntityTeleporter extends TileEntityMekanism implements IChunkLo
             }
         }
         List<Entity> toTeleport = getToTeleport(sameDimension);
-        long sum = 0;
+        FloatingLong sum = FloatingLong.ZERO;
         for (Entity entity : toTeleport) {
-            sum = LongMath.saturatedAdd(sum, calculateEnergyCost(entity, targetWorld, closestCoords));
+            sum = sum.plusEqual(calculateEnergyCost(entity, targetWorld, closestCoords));
         }
         try(Transaction t = Transaction.openOuter()) {
-            if (energyContainer.extract(sum, t) < sum) {
+            if (energyContainer.extract(sum, t,  AutomationType.INTERNAL).smallerThan(sum)) {
                 return NOT_ENOUGH_ENERGY;
             }
         }
@@ -287,7 +288,7 @@ public class TileEntityTeleporter extends TileEntityMekanism implements IChunkLo
                 teleporter.teleDelay = 5;
                 //Calculate energy cost before teleporting the entity, as after teleporting it
                 // the cost will be negligible due to being on top of the destination
-                long energyCost = calculateEnergyCost(entity, teleWorld, teleportInfo.closest);
+                FloatingLong energyCost = calculateEnergyCost(entity, teleWorld, teleportInfo.closest);
                 double oldX = entity.getX();
                 double oldY = entity.getY();
                 double oldZ = entity.getZ();
@@ -304,7 +305,7 @@ public class TileEntityTeleporter extends TileEntityMekanism implements IChunkLo
                     }
                 }
                 try(Transaction t = Transaction.openOuter()) {
-                    energyContainer.extract(energyCost, t);
+                    energyContainer.extract(energyCost, t, AutomationType.INTERNAL);
                     t.commit();
                 }
                 if (teleportedEntity != null) {
@@ -395,7 +396,8 @@ public class TileEntityTeleporter extends TileEntityMekanism implements IChunkLo
     /**
      * @apiNote Only call from the server side
      */
-    public static long calculateEnergyCost(Entity entity, Coord4D coords) {
+    @Nullable
+    public static FloatingLong calculateEnergyCost(Entity entity, Coord4D coords) {
         MinecraftServer currentServer = entity.getServer();
         if (currentServer != null) {
             Level targetWorld = currentServer.getLevel(coords.dimension);
@@ -403,14 +405,14 @@ public class TileEntityTeleporter extends TileEntityMekanism implements IChunkLo
                 return calculateEnergyCost(entity, targetWorld, coords);
             }
         }
-        return -1;
+        return null;
     }
 
-    public static long calculateEnergyCost(Entity entity, Level targetWorld, Coord4D coords) {
-        long energyCost = MekanismConfig.COMMON.usage.teleporterBase;
+    public static FloatingLong calculateEnergyCost(Entity entity, Level targetWorld, Coord4D coords) {
+        FloatingLong energyCost = MekanismConfig.COMMON.usage.teleporterBase;
         boolean sameDimension = entity.level().dimension() == coords.dimension;
         if (sameDimension) {
-            energyCost += (long) (MekanismConfig.COMMON.usage.teleporterDistance * Math.sqrt(entity.distanceToSqr(coords.getX(), coords.getY(), coords.getZ())));
+            energyCost = energyCost.add(MekanismConfig.COMMON.usage.teleporterDistance.multiply(Math.sqrt(entity.distanceToSqr(coords.getX(), coords.getY(), coords.getZ()))));
         } else {
             double currentScale = entity.level().dimensionType().coordinateScale();
             double targetScale = targetWorld.dimensionType().coordinateScale();
@@ -433,14 +435,14 @@ public class TileEntityTeleporter extends TileEntityMekanism implements IChunkLo
                 zDifference = entity.getZ() - coords.getZ() * inverseScale;
             }
             double distance = Mth.length(xDifference, yDifference, zDifference);
-            energyCost = LongMath.saturatedAdd(energyCost + MekanismConfig.COMMON.usage.teleporterDimensionPenalty,
-                    (long) (MekanismConfig.COMMON.usage.teleporterDistance * distance));
+            energyCost = energyCost.add(MekanismConfig.COMMON.usage.teleporterDimensionPenalty)
+                    .plusEqual(MekanismConfig.COMMON.usage.teleporterDistance.multiply(distance));
         }
         //Factor the number of passengers of this entity into the teleportation energy cost
         Set<Entity> passengers = new HashSet<>();
         fillIndirectPassengers(entity, sameDimension, passengers);
         int passengerCount = passengers.size();
-        return passengerCount > 0 ? energyCost * passengerCount : energyCost;
+        return passengerCount > 0 ? energyCost.multiply(passengerCount) : energyCost;
     }
 
     private static void fillIndirectPassengers(Entity base, boolean sameDimension, Set<Entity> passengers) {

@@ -122,8 +122,8 @@ public class TileEntityBioGenerator extends TileEntityGenerator {
 
     //Methods relating to IComputerTile
     @Override
-    long getProductionRate() {
-        return getActive() ? MekanismGeneratorsConfig.generators.bioGeneration : 0;
+    FloatingLong getProductionRate() {
+        return getActive() ? MekanismGeneratorsConfig.generators.bioGeneration : FloatingLong.ZERO;
     }
     //End methods IComputerTile
 }

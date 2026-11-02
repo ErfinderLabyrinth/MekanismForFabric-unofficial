@@ -118,7 +118,7 @@ public class GasAttributes {
             ITooltipHelper tooltipHelper = ITooltipHelper.INSTANCE;
             list.add(APILang.CHEMICAL_ATTRIBUTE_COOLANT_EFFICIENCY.translateColored(EnumColor.GRAY, EnumColor.INDIGO, tooltipHelper.getPercent(conductivity)));
             list.add(APILang.CHEMICAL_ATTRIBUTE_COOLANT_ENTHALPY.translateColored(EnumColor.GRAY, EnumColor.INDIGO,
-                  tooltipHelper.getEnergyPerMBDisplayShort((long)thermalEnthalpy)));
+                  tooltipHelper.getEnergyPerMBDisplayShort(FloatingLong.createConst(thermalEnthalpy))));
             return list;
         }
     }
@@ -190,7 +190,7 @@ public class GasAttributes {
     public static class Fuel extends ChemicalAttribute {
 
         private final IntSupplier burnTicks;
-        private final LongSupplier energyDensity;
+        private final FloatingLongSupplier energyDensity;
 
         /**
          * @param burnTicks     The number of ticks one mB of fuel can be burned for before being depleted; must be greater than zero.
@@ -198,10 +198,10 @@ public class GasAttributes {
          *
          * @since 10.4.0
          */
-        public Fuel(int burnTicks, long energyDensity) {
+        public Fuel(int burnTicks, FloatingLong energyDensity) {
             if (burnTicks <= 0) {
                 throw new IllegalArgumentException("Fuel attributes must burn for at least one tick! Burn Ticks: " + burnTicks);
-            } else if (energyDensity == 0) {
+            } else if (energyDensity.isZero()) {
                 throw new IllegalArgumentException("Fuel attributes must have an energy density greater than zero!");
             }
             this.burnTicks = () -> burnTicks;
@@ -213,7 +213,7 @@ public class GasAttributes {
          *                      zero.
          * @param energyDensity Supplier for the energy density of one mB of fuel. The supplier should return values be greater than zero.
          */
-        public Fuel(IntSupplier burnTicks, LongSupplier energyDensity) {
+        public Fuel(IntSupplier burnTicks, FloatingLongSupplier energyDensity) {
             this.burnTicks = burnTicks;
             this.energyDensity = energyDensity;
         }
@@ -228,17 +228,17 @@ public class GasAttributes {
         /**
          * Gets the amount of energy produced per tick of this fuel.
          */
-        public long getEnergyPerTick() {
+        public FloatingLong getEnergyPerTick() {
             int ticks = getBurnTicks();
             //If we have less than one tick, the density is invalid
             if (ticks < 1) {
                 MekanismAPI.logger.warn("Invalid tick count ({}) for Fuel attribute, this number should be at least 1.", ticks);
-                return 0;
+                return FloatingLong.ZERO;
             } else if (ticks == 1) {
                 //Single tick, no division necessary
-                return energyDensity.getAsLong();
+                return energyDensity.get();
             }
-            return energyDensity.getAsLong() / ticks;
+            return energyDensity.get().divide(ticks);
         }
 
         @Override
@@ -247,7 +247,7 @@ public class GasAttributes {
             ITooltipHelper tooltipHelper = ITooltipHelper.INSTANCE;
             list.add(APILang.CHEMICAL_ATTRIBUTE_FUEL_BURN_TICKS.translateColored(EnumColor.GRAY, EnumColor.INDIGO, tooltipHelper.getFormattedNumber(getBurnTicks())));
             list.add(APILang.CHEMICAL_ATTRIBUTE_FUEL_ENERGY_DENSITY.translateColored(EnumColor.GRAY, EnumColor.INDIGO,
-                  tooltipHelper.getEnergyPerMBDisplayShort(energyDensity.getAsLong())));
+                  tooltipHelper.getEnergyPerMBDisplayShort(energyDensity.get())));
             return list;
         }
     }

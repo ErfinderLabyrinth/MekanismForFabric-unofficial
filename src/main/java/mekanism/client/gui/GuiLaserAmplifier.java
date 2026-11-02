@@ -89,7 +89,7 @@ public class GuiLaserAmplifier extends GuiMekanismTile<TileEntityLaserAmplifier,
         if (!minField.getText().isEmpty()) {
             try {
                 MekanismClient.clientPacketHandler().sendToServer(new PacketGuiSetEnergy(GuiEnergyValue.MIN_THRESHOLD, tile.getBlockPos(),
-                      MekanismUtils.convertToJoules(parseLong(minField))));
+                      MekanismUtils.convertToJoules(parseFloatingLong(minField))));
             } catch (NumberFormatException ignored) {
             }
             minField.setText("");
@@ -100,7 +100,7 @@ public class GuiLaserAmplifier extends GuiMekanismTile<TileEntityLaserAmplifier,
         if (!maxField.getText().isEmpty()) {
             try {
                 MekanismClient.clientPacketHandler().sendToServer(new PacketGuiSetEnergy(GuiEnergyValue.MAX_THRESHOLD, tile.getBlockPos(),
-                      MekanismUtils.convertToJoules(parseLong(maxField))));
+                      MekanismUtils.convertToJoules(parseFloatingLong(maxField))));
             } catch (NumberFormatException ignored) {
             }
             maxField.setText("");

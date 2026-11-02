@@ -2,6 +2,7 @@ package mekanism.common.capabilities.energy;
 
 import mekanism.api.IContentsListener;
 import mekanism.api.annotations.NothingNullByDefault;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.block.attribute.AttributeEnergy;
 import mekanism.common.config.MekanismConfig;
 import mekanism.common.tile.machine.TileEntityDigitalMiner;
@@ -16,21 +17,21 @@ public class MinerEnergyContainer extends MachineEnergyContainer<TileEntityDigit
         return new MinerEnergyContainer(electricBlock.getStorage(), electricBlock.getUsage(), tile, listener);
     }
 
-    private long minerEnergyPerTick;
+    private FloatingLong minerEnergyPerTick;
 
-    private MinerEnergyContainer(long maxEnergy, long energyPerTick, TileEntityDigitalMiner tile, @Nullable IContentsListener listener) {
+    private MinerEnergyContainer(FloatingLong maxEnergy, FloatingLong energyPerTick, TileEntityDigitalMiner tile, @Nullable IContentsListener listener) {
         super(maxEnergy, energyPerTick, notExternal, alwaysTrue, tile, listener);
         this.minerEnergyPerTick = getBaseEnergyPerTick();
     }
 
     @Override
-    public void setEnergyPerTick(long energyPerTick) {
+    public void setEnergyPerTick(FloatingLong energyPerTick) {
         super.setEnergyPerTick(energyPerTick);
         this.minerEnergyPerTick = energyPerTick;
     }
 
     @Override
-    public long getEnergyPerTick() {
+    public FloatingLong getEnergyPerTick() {
         return minerEnergyPerTick;
     }
 
@@ -44,7 +45,7 @@ public class MinerEnergyContainer extends MachineEnergyContainer<TileEntityDigit
     public void updateMinerEnergyPerTick() {
         minerEnergyPerTick = super.getEnergyPerTick();
         if (tile.getSilkTouch()) {
-            minerEnergyPerTick = minerEnergyPerTick * MekanismConfig.COMMON.general.minerSilkMultiplier;
+            minerEnergyPerTick = minerEnergyPerTick.multiply(MekanismConfig.COMMON.general.minerSilkMultiplier);
         }
         //Ranges are difference between max and default
         double radiusRange = MekanismConfig.COMMON.general.minerMaxRadius - TileEntityDigitalMiner.DEFAULT_RADIUS;
@@ -70,6 +71,6 @@ public class MinerEnergyContainer extends MachineEnergyContainer<TileEntityDigit
         } else {
             heightCost = Math.max((tile.getMaxY() - tile.getMinY() - TileEntityDigitalMiner.DEFAULT_HEIGHT_RANGE) / heightRange, 0);
         }
-        minerEnergyPerTick = (long) (minerEnergyPerTick * ((1 + radiusCost) * (1 + heightCost)));
+        minerEnergyPerTick = minerEnergyPerTick.multiply((1 + radiusCost) * (1 + heightCost));
     }
 }

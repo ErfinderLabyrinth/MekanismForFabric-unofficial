@@ -1,10 +1,8 @@
 package mekanism.common.tile.machine;
 
-import mekanism.api.IConfigCardAccess;
-import mekanism.api.IContentsListener;
-import mekanism.api.NBTConstants;
-import mekanism.api.RelativeSide;
+import mekanism.api.*;
 import mekanism.api.heat.HeatAPI.HeatTransfer;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.capabilities.energy.MachineEnergyContainer;
 import mekanism.common.capabilities.energy.ResistiveHeaterEnergyContainer;
 import mekanism.common.capabilities.heat.BasicHeatCapacitor;
@@ -24,6 +22,7 @@ import mekanism.common.integration.computer.annotation.WrappingComputerMethod;
 import mekanism.common.integration.computer.computercraft.ComputerConstants;
 import mekanism.common.inventory.container.MekanismContainer;
 import mekanism.common.inventory.container.sync.SyncableDouble;
+import mekanism.common.inventory.container.sync.SyncableFloatingLong;
 import mekanism.common.inventory.container.sync.SyncableLong;
 import mekanism.common.inventory.slot.EnergyInventorySlot;
 import mekanism.common.registries.MekanismBlocks;
@@ -42,7 +41,7 @@ public class TileEntityResistiveHeater extends TileEntityMekanism implements ICo
     private float soundScale = 1;
     private double lastEnvironmentLoss;
     private double lastTransferLoss;
-    private long clientEnergyUsed = 0;
+    private FloatingLong clientEnergyUsed = FloatingLong.ZERO;
 
     private ResistiveHeaterEnergyContainer energyContainer;
     @WrappingComputerMethod(wrapper = ComputerHeatCapacitorWrapper.class, methodNames = "getTemperature", docPlaceholder = "heater")
@@ -82,22 +81,22 @@ public class TileEntityResistiveHeater extends TileEntityMekanism implements ICo
     protected void onUpdateServer() {
         super.onUpdateServer();
         energySlot.fillContainerOrConvert();
-        long toUse = 0;
+        FloatingLong toUse = FloatingLong.ZERO;
         if (MekanismUtils.canFunction(this)) {
             try(Transaction t=Transaction.openOuter()) {
-                toUse = energyContainer.extract(energyContainer.getEnergyPerTick(), t);
-                if (toUse != 0) {
-                    heatCapacitor.handleHeat(toUse * MekanismConfig.COMMON.general.resistiveHeaterEfficiency);
+                toUse = energyContainer.extract(energyContainer.getEnergyPerTick(), t, AutomationType.INTERNAL);
+                if (!toUse.isZero()) {
+                    heatCapacitor.handleHeat(toUse.multiply(MekanismConfig.COMMON.general.resistiveHeaterEfficiency).doubleValue());
                     t.commit();
                 }
             }
         }
-        setActive(toUse != 0);
+        setActive(!toUse.isZero());
         clientEnergyUsed = toUse;
         HeatTransfer transfer = simulate();
         lastEnvironmentLoss = transfer.environmentTransfer();
         lastTransferLoss = transfer.adjacentTransfer();
-        float newSoundScale = (float)toUse / 100;
+        float newSoundScale = toUse.divide(100_000).floatValue();
         if (Math.abs(newSoundScale - soundScale) > 0.01) {
             soundScale = newSoundScale;
             sendUpdatePacket();
@@ -106,7 +105,7 @@ public class TileEntityResistiveHeater extends TileEntityMekanism implements ICo
 
     @NotNull
     @ComputerMethod
-    public long getEnergyUsed() {
+    public FloatingLong getEnergyUsed() {
         return clientEnergyUsed;
     }
 
@@ -120,7 +119,7 @@ public class TileEntityResistiveHeater extends TileEntityMekanism implements ICo
         return lastEnvironmentLoss;
     }
 
-    public void setEnergyUsageFromPacket(long floatingLong) {
+    public void setEnergyUsageFromPacket(FloatingLong floatingLong) {
         energyContainer.updateEnergyUsage(floatingLong);
         markForSave();
     }
@@ -137,14 +136,14 @@ public class TileEntityResistiveHeater extends TileEntityMekanism implements ICo
     @Override
     public CompoundTag getConfigurationData(Player player) {
         CompoundTag data = super.getConfigurationData(player);
-        data.putLong(NBTConstants.ENERGY_USAGE, energyContainer.getEnergyPerTick());
+        data.putString(NBTConstants.ENERGY_USAGE, energyContainer.getEnergyPerTick().toString());
         return data;
     }
 
     @Override
     public void setConfigurationData(Player player, CompoundTag data) {
         super.setConfigurationData(player, data);
-        NBTUtils.setLongIfPresent(data, NBTConstants.ENERGY_USAGE, energyContainer::updateEnergyUsage);
+        NBTUtils.setFloatingLongIfPresent(data, NBTConstants.ENERGY_USAGE, energyContainer::updateEnergyUsage);
     }
 
     @Override
@@ -152,7 +151,7 @@ public class TileEntityResistiveHeater extends TileEntityMekanism implements ICo
         super.addContainerTrackers(container);
         container.track(SyncableDouble.create(this::getLastTransferLoss, value -> lastTransferLoss = value));
         container.track(SyncableDouble.create(this::getLastEnvironmentLoss, value -> lastEnvironmentLoss = value));
-        container.track(SyncableLong.create(this::getEnergyUsed, value -> clientEnergyUsed = value));
+        container.track(SyncableFloatingLong.create(this::getEnergyUsed, value -> clientEnergyUsed = value));
     }
 
     @NotNull
@@ -171,12 +170,12 @@ public class TileEntityResistiveHeater extends TileEntityMekanism implements ICo
 
     //Methods relating to IComputerTile
     @ComputerMethod(methodDescription = ComputerConstants.DESCRIPTION_GET_ENERGY_USAGE)
-    long getEnergyUsage() {
+    FloatingLong getEnergyUsage() {
         return energyContainer.getEnergyPerTick();
     }
 
     @ComputerMethod(requiresPublicSecurity = true)
-    void setEnergyUsage(long usage) throws ComputerException {
+    void setEnergyUsage(FloatingLong usage) throws ComputerException {
         validateSecurityIsPublic();
         setEnergyUsageFromPacket(usage);
     }

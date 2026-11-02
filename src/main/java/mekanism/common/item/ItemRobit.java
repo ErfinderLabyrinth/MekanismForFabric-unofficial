@@ -2,6 +2,7 @@ package mekanism.common.item;
 
 import mekanism.api.MekanismAPI;
 import mekanism.api.NBTConstants;
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.robit.RobitSkin;
 import mekanism.api.security.*;
 import mekanism.api.text.EnumColor;
@@ -16,9 +17,9 @@ import mekanism.common.tile.TileEntityChargepad;
 import mekanism.common.tile.base.TileEntityMekanism;
 import mekanism.common.util.InventoryUtils;
 import mekanism.common.util.ItemDataUtils;
+import mekanism.common.util.StorageUtils;
 import mekanism.common.util.WorldUtils;
 import mekanism.common.util.text.BooleanStateDisplay.YesNo;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -36,7 +37,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
 import java.util.UUID;
@@ -44,7 +44,7 @@ import java.util.UUID;
 public class ItemRobit extends ItemEnergized implements IItemSustainedInventory,IItemOwnerObjectGetter {
 
     public ItemRobit(Properties properties) {
-        super(() -> (long) (EntityRobit.MAX_ENERGY * 0.005), () -> EntityRobit.MAX_ENERGY, properties.rarity(Rarity.RARE));
+        super(() -> EntityRobit.MAX_ENERGY.multiply(0.005), () -> EntityRobit.MAX_ENERGY, properties.rarity(Rarity.RARE));
     }
 
     @Override
@@ -79,9 +79,9 @@ public class ItemRobit extends ItemEnergized implements IItemSustainedInventory,
                     return InteractionResult.FAIL;
                 }
                 robit.setHome(chargepad.getTileCoord());
-                EnergyStorage energyStorage = ContainerItemContext.forPlayerInteraction(context.getPlayer(), context.getHand()).find(EnergyStorage.ITEM);
-                if (energyStorage != null) {
-                    robit.getEnergyContainer().setEnergy(energyStorage.getAmount());
+                IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, 0);
+                if (energyContainer != null) {
+                    robit.getEnergyContainer().setEnergy(energyContainer.getEnergy());
                 }
                 ISecurityUtils securityUtils = ISecurityUtils.INSTANCE;
                 UUID ownerUUID = securityUtils.getOwnerUUID(stack);

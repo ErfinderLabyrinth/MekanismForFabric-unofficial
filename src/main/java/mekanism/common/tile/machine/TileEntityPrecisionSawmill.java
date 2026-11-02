@@ -1,6 +1,7 @@
 package mekanism.common.tile.machine;
 
 import mekanism.api.IContentsListener;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.recipes.SawmillRecipe;
 import mekanism.api.recipes.SawmillRecipe.ChanceOutput;
 import mekanism.api.recipes.cache.CachedRecipe;
@@ -152,8 +153,8 @@ public class TileEntityPrecisionSawmill extends TileEntityProgressMachine<Sawmil
 
     //Methods relating to IComputerTile
     @ComputerMethod(methodDescription = ComputerConstants.DESCRIPTION_GET_ENERGY_USAGE)
-    long getEnergyUsage() {
-        return getActive() ? energyContainer.getEnergyPerTick() : 0;
+    FloatingLong getEnergyUsage() {
+        return getActive() ? energyContainer.getEnergyPerTick() : FloatingLong.ZERO;
     }
     //End methods IComputerTile
 }

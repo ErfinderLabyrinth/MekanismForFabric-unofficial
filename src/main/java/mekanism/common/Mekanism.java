@@ -17,11 +17,7 @@ import mekanism.common.capabilities.Capabilities;
 import mekanism.common.command.ChunkCommand;
 import mekanism.common.command.CommandMek;
 import mekanism.common.command.builders.BuildCommand;
-import mekanism.common.command.builders.Builders.BoilerBuilder;
-import mekanism.common.command.builders.Builders.EvaporationBuilder;
-import mekanism.common.command.builders.Builders.MatrixBuilder;
-import mekanism.common.command.builders.Builders.SPSBuilder;
-import mekanism.common.command.builders.Builders.TankBuilder;
+import mekanism.common.command.builders.Builders.*;
 import mekanism.common.config.MekanismConfig;
 import mekanism.common.content.boiler.BoilerMultiblockData;
 import mekanism.common.content.boiler.BoilerValidator;
@@ -44,6 +40,7 @@ import mekanism.common.content.tank.TankValidator;
 import mekanism.common.content.transporter.PathfinderCache;
 import mekanism.common.content.transporter.TransporterManager;
 import mekanism.common.integration.MekanismHooks;
+import mekanism.common.integration.energy.techreborn.TechRebornEnergyIntegration;
 import mekanism.common.item.block.machine.ItemBlockFluidTank.BasicCauldronInteraction;
 import mekanism.common.item.block.machine.ItemBlockFluidTank.BasicDrainCauldronInteraction;
 import mekanism.common.item.block.machine.ItemBlockFluidTank.FluidTankItemDispenseBehavior;
@@ -59,33 +56,10 @@ import mekanism.common.lib.transmitter.TransmitterNetworkRegistry;
 import mekanism.common.network.PacketHandler;
 import mekanism.common.network.to_client.PacketTransmitterUpdate;
 import mekanism.common.recipe.MekanismRecipeType;
-import mekanism.common.registries.MekanismBlocks;
-import mekanism.common.registries.MekanismContainerTypes;
-import mekanism.common.registries.MekanismCreativeTabs;
-import mekanism.common.registries.MekanismDataSerializers;
-import mekanism.common.registries.MekanismEntityTypes;
-import mekanism.common.registries.MekanismFeatures;
-import mekanism.common.registries.MekanismFluids;
-import mekanism.common.registries.MekanismGameEvents;
-import mekanism.common.registries.MekanismGases;
-import mekanism.common.registries.MekanismHeightProviderTypes;
-import mekanism.common.registries.MekanismInfuseTypes;
-import mekanism.common.registries.MekanismIntProviderTypes;
-import mekanism.common.registries.MekanismItems;
-import mekanism.common.registries.MekanismModules;
-import mekanism.common.registries.MekanismParticleTypes;
-import mekanism.common.registries.MekanismPigments;
-import mekanism.common.registries.MekanismPlacementModifiers;
-import mekanism.common.registries.MekanismRecipeSerializers;
-import mekanism.common.registries.MekanismRobitSkins;
-import mekanism.common.registries.MekanismSlurries;
-import mekanism.common.registries.MekanismSounds;
-import mekanism.common.registries.MekanismTileEntityTypes;
+import mekanism.common.registries.*;
 import mekanism.common.storage.item.ItemStorageHandler;
 import mekanism.common.tags.MekanismTags;
-import mekanism.common.tile.base.TileEntityMekanism;
 import mekanism.common.tile.transmitter.TileEntityTransmitter;
-import mekanism.common.tile.transmitter.TileEntityUniversalCable;
 import mekanism.common.world.GenHandler;
 import mekanism.common.world.modifier.OreBiomeModifier;
 import net.fabricmc.api.ModInitializer;
@@ -119,11 +93,7 @@ import org.slf4j.Logger;
 import team.reborn.energy.api.EnergyStorage;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 public class Mekanism implements ModInitializer {
 
@@ -230,21 +200,11 @@ public class Mekanism implements ModInitializer {
 
         FluidStorage.GENERAL_COMBINED_PROVIDER.register(this::findFluidStorage);
         EnergyStorage.SIDED.registerFallback(((world, pos, state, blockEntity, context) -> {
-            if (blockEntity instanceof TileEntityMekanism tileEntityMekanism) {
-                if (tileEntityMekanism.canHandleEnergy()) {
-                    return tileEntityMekanism.getEnergyContainer(context);
-                }
-            }else if (blockEntity instanceof TileEntityUniversalCable universalCable) {
-                return universalCable.getEnergyContainer(context);
-            }
-            return null;
+            return TechRebornEnergyIntegration.createWrapper(Capabilities.STRICT_ENERGY_BLOCK.find(world, pos, state, blockEntity, context));
         }));
 
         EnergyStorage.ITEM.registerFallback((stack, context) -> {
-            if(stack.getItem() instanceof ItemStorageHandler itemStorageHandler) {
-                return itemStorageHandler.getEnergyStorage(context);
-            }
-            return null;
+            return TechRebornEnergyIntegration.createWrapper(context.find(Capabilities.STRICT_ENERGY_ITEM));
         });
 
         Capabilities.register();

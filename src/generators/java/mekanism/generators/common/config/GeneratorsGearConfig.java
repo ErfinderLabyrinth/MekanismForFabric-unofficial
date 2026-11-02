@@ -11,7 +11,7 @@ public class GeneratorsGearConfig extends BaseMekanismConfig {
     private static final String MEKASUIT_CATEGORY = "mekasuit";
     private static final String MEKASUIT_DAMAGE_CATEGORY = "damage_absorption";
     //MekaSuit
-    public double mekaSuitGeothermalChargingRate = 10.5;
+    public FloatingLong mekaSuitGeothermalChargingRate = FloatingLong.createConst(10.5);
     public float mekaSuitHeatDamageReductionRatio = 0.8F;
 
     GeneratorsGearConfig() {

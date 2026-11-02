@@ -7,6 +7,7 @@ import mekanism.api.energy.IMekanismStrictEnergyHandler;
 import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.inventory.IInventorySlot;
 import mekanism.api.inventory.IMekanismInventory;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.recipes.ItemStackToItemStackRecipe;
 import mekanism.api.recipes.cache.CachedRecipe;
 import mekanism.api.recipes.cache.CachedRecipe.OperationTracker.RecipeError;
@@ -31,8 +32,8 @@ import mekanism.common.entity.ai.RobitAIFollow;
 import mekanism.common.entity.ai.RobitAIPickup;
 import mekanism.common.inventory.SimpleSingleStackStorage;
 import mekanism.common.inventory.container.MekanismContainer;
+import mekanism.common.inventory.container.sync.SyncableFloatingLong;
 import mekanism.common.inventory.container.sync.SyncableInt;
-import mekanism.common.inventory.container.sync.SyncableLong;
 import mekanism.common.inventory.slot.BasicInventorySlot;
 import mekanism.common.inventory.slot.EnergyInventorySlot;
 import mekanism.common.inventory.slot.InputInventorySlot;
@@ -96,7 +97,6 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.*;
 import java.util.function.BiFunction;
@@ -131,8 +131,8 @@ public class EntityRobit extends PathfinderMob implements IRobit, IMekanismInven
           RecipeError.INPUT_DOESNT_PRODUCE_OUTPUT
     );
 
-    public static final long MAX_ENERGY = 100_000;
-    private static final double DISTANCE_MULTIPLIER = 1.5;
+    public static final FloatingLong MAX_ENERGY = FloatingLong.createConst(100_000);
+    private static final FloatingLong DISTANCE_MULTIPLIER = FloatingLong.createConst(1.5);
     //TODO: Note the robit smelts at double normal speed, we may want to make this configurable
     //TODO: Allow for upgrades in the robit?
     private static final int ticksRequired = 100;
@@ -165,7 +165,7 @@ public class EntityRobit extends PathfinderMob implements IRobit, IMekanismInven
     private final EnergyInventorySlot energySlot;
     private final InputInventorySlot smeltingInputSlot;
     private final OutputInventorySlot smeltingOutputSlot;
-    private final EnergyStorage energyContainers;
+    private final List<IEnergyContainer> energyContainers;
     private final BasicEnergyContainer energyContainer;
 
     public EntityRobit(EntityType<EntityRobit> type, Level world) {
@@ -178,7 +178,7 @@ public class EntityRobit extends PathfinderMob implements IRobit, IMekanismInven
         int checkOffset = level().random.nextInt(TileEntityRecipeMachine.RECIPE_CHECK_FREQUENCY);
         recheckAllRecipeErrors = () -> !playersUsing.isEmpty() && level().getGameTime() % TileEntityRecipeMachine.RECIPE_CHECK_FREQUENCY == checkOffset;
         energyContainer = BasicEnergyContainer.input(MAX_ENERGY, this);
-        energyContainers = energyContainer;
+        energyContainers = Collections.singletonList(energyContainer);
 
         inventorySlots = new ArrayList<>();
         inventoryContainerSlots = new ArrayList<>();
@@ -244,8 +244,8 @@ public class EntityRobit extends PathfinderMob implements IRobit, IMekanismInven
         entityData.define(SKIN, MekanismRobitSkins.BASE);
     }
 
-    private long getRoundedTravelEnergy() {
-        return (long) (DISTANCE_MULTIPLIER * Math.sqrt(distanceToSqr(xo, yo, zo)));
+    private FloatingLong getRoundedTravelEnergy() {
+        return DISTANCE_MULTIPLIER.multiply(Math.sqrt(distanceToSqr(xo, yo, zo)));
     }
 
     @Override
@@ -266,7 +266,7 @@ public class EntityRobit extends PathfinderMob implements IRobit, IMekanismInven
                 Player owner = getOwner();
                 if (owner != null && distanceToSqr(owner) > 4 && !getNavigation().isDone() && !energyContainer.isEmpty()) {
                     try (Transaction t = Transaction.openOuter()) {
-                        energyContainer.extract(getRoundedTravelEnergy(), t);
+                        energyContainer.extract(getRoundedTravelEnergy(), t, AutomationType.INTERNAL);
                         t.commit();
                     }
                 }
@@ -412,10 +412,7 @@ public class EntityRobit extends PathfinderMob implements IRobit, IMekanismInven
         IStrictEnergyHandler energyHandlerItem = context.find(Capabilities.STRICT_ENERGY_ITEM);
         if (energyHandlerItem != null) {
             if (energyHandlerItem.getEnergyContainerCount() > 0) {
-                try (Transaction t = Transaction.openOuter()) {
-                    energyHandlerItem.setEnergy(0, energyContainer.getEnergy(), t);
-                    t.commit();
-                }
+                energyHandlerItem.setEnergy(0, energyContainer.getEnergy());
             }
         }
         stack = storage.getStack();
@@ -462,7 +459,7 @@ public class EntityRobit extends PathfinderMob implements IRobit, IMekanismInven
             homeLocation.write(nbtTags);
         }
         nbtTags.put(NBTConstants.ITEMS, DataHandlerUtils.writeContainers(inventorySlots, NBTSerializable::serializeNBT));
-        nbtTags.put(NBTConstants.ENERGY_CONTAINER, energyContainer.serializeNBT());
+        nbtTags.put(NBTConstants.ENERGY_CONTAINERS, DataHandlerUtils.writeContainers(getEnergyContainers(null)));
         nbtTags.putInt(NBTConstants.PROGRESS, getOperatingTicks());
         NBTUtils.writeResourceKey(nbtTags, NBTConstants.SKIN, getSkin());
     }
@@ -476,7 +473,7 @@ public class EntityRobit extends PathfinderMob implements IRobit, IMekanismInven
         setDropPickup(nbtTags.getBoolean(NBTConstants.PICKUP_DROPS));
         homeLocation = Coord4D.read(nbtTags);
         DataHandlerUtils.readContainers(inventorySlots, nbtTags.getList(NBTConstants.ITEMS, Tag.TAG_COMPOUND));
-        energyContainer.deserializeNBT(nbtTags.getCompound(NBTConstants.ENERGY_CONTAINER));
+        DataHandlerUtils.readContainers(getEnergyContainers(null), nbtTags.getList(NBTConstants.ENERGY_CONTAINERS, Tag.TAG_COMPOUND));
         progress = nbtTags.getInt(NBTConstants.PROGRESS);
         NBTUtils.setResourceKeyIfPresentElse(nbtTags, NBTConstants.SKIN, MekanismAPI.ROBIT_SKIN_REGISTRY_NAME, skin -> setSkin(skin, null),
               () -> setSkin(MekanismRobitSkins.BASE, null));
@@ -500,7 +497,7 @@ public class EntityRobit extends PathfinderMob implements IRobit, IMekanismInven
             amount /= 2;
         }
         try (Transaction t = Transaction.openOuter()) {
-            energyContainer.extract((long) (1_000 * amount), t);
+            energyContainer.extract(FloatingLong.create(1_000 * amount), t, AutomationType.INTERNAL);
             t.commit();
         }
         getCombatTracker().recordDamage(damageSource, amount);
@@ -604,9 +601,10 @@ public class EntityRobit extends PathfinderMob implements IRobit, IMekanismInven
         return hasInventory() ? new CombinedStorage<>(inventorySlots) : Storage.empty();
     }
 
+    @NotNull
     @Override
-    public EnergyStorage getEnergyContainer(@Nullable Direction side) {
-        return canHandleEnergy() ? energyContainers : EnergyStorage.EMPTY;
+    public List<IEnergyContainer> getEnergyContainers(@Nullable Direction side) {
+        return canHandleEnergy() ? energyContainers : Collections.emptyList();
     }
 
     @Override
@@ -682,9 +680,9 @@ public class EntityRobit extends PathfinderMob implements IRobit, IMekanismInven
     public void addContainerTrackers(MekanismContainer container) {
         MenuType<?> containerType = container.getType();
         if (containerType == MekanismContainerTypes.MAIN_ROBIT.get()) {
-            container.track(SyncableLong.create(energyContainer::getEnergy, energy -> {
+            container.track(SyncableFloatingLong.create(energyContainer::getEnergy, energy -> {
                 try(Transaction t = Transaction.openOuter()) {
-                    energyContainer.setEnergy(energy, t);
+                    energyContainer.setEnergy(energy);
                     t.commit();
                 }
             }));

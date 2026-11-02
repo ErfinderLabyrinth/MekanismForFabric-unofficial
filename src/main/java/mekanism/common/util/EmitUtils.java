@@ -1,10 +1,8 @@
 package mekanism.common.util;
 
 import mekanism.api.functions.TriConsumer;
-import mekanism.common.lib.distribution.IntegerSplitInfo;
-import mekanism.common.lib.distribution.LongSplitInfo;
-import mekanism.common.lib.distribution.SplitInfo;
-import mekanism.common.lib.distribution.Target;
+import mekanism.api.math.FloatingLong;
+import mekanism.common.lib.distribution.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -85,8 +83,8 @@ public class EmitUtils {
      *
      * @return The amount that actually got sent
      */
-    public static <HANDLER, TARGET extends Target<HANDLER, Long, Long>> Long sendToAcceptors(TARGET availableTargets, Long amountToSplit) {
-        return sendToAcceptors(availableTargets, new LongSplitInfo(amountToSplit, availableTargets.getHandlerCount()), amountToSplit);
+    public static <HANDLER, TARGET extends Target<HANDLER, FloatingLong, FloatingLong>> FloatingLong sendToAcceptors(TARGET availableTargets, FloatingLong amountToSplit) {
+        return sendToAcceptors(availableTargets, new FloatingLongSplitInfo(amountToSplit, availableTargets.getHandlerCount()), amountToSplit);
     }
 
     /**

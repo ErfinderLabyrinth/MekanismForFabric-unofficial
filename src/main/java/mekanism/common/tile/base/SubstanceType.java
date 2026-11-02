@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.function.Function;
 
 public enum SubstanceType {
-    ENERGY(NBTConstants.ENERGY_CONTAINER, tile -> tile.getEnergyManager().canHandle() ? tile.getEnergyManager().getHolder().getAll() : List.of()),
+    ENERGY(NBTConstants.ENERGY_CONTAINERS, tile -> tile.getEnergyManager().canHandle() ? tile.getEnergyManager().getHolder().getAll() : List.of()),
     FLUID(NBTConstants.FLUID_TANKS, tile -> tile.getFluidManager().canHandle() ? tile.getFluidManager().getHolder().getAll() : List.of()),
     GAS(NBTConstants.GAS_TANKS, tile -> tile.getGasManager().canHandle() ? tile.getGasManager().getHolder().getAll() : List.of()),
     INFUSION(NBTConstants.INFUSION_TANKS, tile -> tile.getInfusionManager().canHandle() ? tile.getInfusionManager().getHolder().getAll() : List.of()),
@@ -27,19 +27,11 @@ public enum SubstanceType {
     }
 
     public void write(TileEntityMekanism tile, CompoundTag tag) {
-        if (this == ENERGY) {
-            tag.put(containerTag, containerSupplier.apply(tile).get(0).serializeNBT());
-        }else {
-            tag.put(containerTag, DataHandlerUtils.writeContainers(containerSupplier.apply(tile)));
-        }
+        tag.put(containerTag, DataHandlerUtils.writeContainers(containerSupplier.apply(tile)));
     }
 
     public void read(TileEntityMekanism tile, CompoundTag tag) {
-        if (this == ENERGY) {
-            containerSupplier.apply(tile).get(0).deserializeNBT(tag.getCompound(containerTag));
-        }else {
-            DataHandlerUtils.readContainers(containerSupplier.apply(tile), tag.getList(containerTag, Tag.TAG_COMPOUND));
-        }
+        DataHandlerUtils.readContainers(containerSupplier.apply(tile), tag.getList(containerTag, Tag.TAG_COMPOUND));
     }
 
     public String getContainerTag() {

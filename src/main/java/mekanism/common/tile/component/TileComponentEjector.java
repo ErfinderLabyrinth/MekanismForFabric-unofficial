@@ -5,6 +5,7 @@ import mekanism.api.RelativeSide;
 import mekanism.api.chemical.IChemicalTank;
 import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.fluid.IExtendedFluidTank;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.api.text.EnumColor;
 import mekanism.common.config.MekanismConfig;
 import mekanism.common.integration.computer.ComputerException;
@@ -41,7 +42,7 @@ public class TileComponentEjector implements ITileComponent, ISpecificContainerT
     private final LongSupplier chemicalEjectRate;
     private final IntSupplier fluidEjectRate;
     @Nullable
-    private final LongSupplier energyEjectRate;
+    private final FloatingLongSupplier energyEjectRate;
     @Nullable
     private Predicate<TransmissionType> canEject;
     @Nullable//TODO: At some point it would be nice to be able to generify this further
@@ -51,22 +52,22 @@ public class TileComponentEjector implements ITileComponent, ISpecificContainerT
     private int tickDelay = 0;
 
     public TileComponentEjector(TileEntityMekanism tile) {
-        this(tile, () -> MekanismConfig.COMMON.general.chemicalAutoEjectRate, () -> MekanismConfig.COMMON.general.fluidAutoEjectRate);
+        this(tile, () -> MekanismConfig.COMMON.general.chemicalAutoEjectRate);
     }
 
-//    public TileComponentEjector(TileEntityMekanism tile, LongSupplier chemicalEjectRate) {
-//        this(tile, chemicalEjectRate, () -> MekanismConfig.general.fluidAutoEjectRate);
-//    }
+    public TileComponentEjector(TileEntityMekanism tile, LongSupplier chemicalEjectRate) {
+        this(tile, chemicalEjectRate, () -> MekanismConfig.COMMON.general.fluidAutoEjectRate);
+    }
 
     public TileComponentEjector(TileEntityMekanism tile, LongSupplier chemicalEjectRate, IntSupplier fluidEjectRate) {
         this(tile, chemicalEjectRate, fluidEjectRate, null);
     }
 
-//    public TileComponentEjector(TileEntityMekanism tile, FloatingLongSupplier energyEjectRate) {
-//        this(tile, () -> MekanismConfig.general.chemicalAutoEjectRate, () -> MekanismConfig.general.fluidAutoEjectRate, energyEjectRate);
-//    }
+    public TileComponentEjector(TileEntityMekanism tile, FloatingLongSupplier energyEjectRate) {
+        this(tile, () -> MekanismConfig.COMMON.general.chemicalAutoEjectRate, () -> MekanismConfig.COMMON.general.fluidAutoEjectRate, energyEjectRate);
+    }
 
-    public TileComponentEjector(TileEntityMekanism tile, LongSupplier chemicalEjectRate, IntSupplier fluidEjectRate, @Nullable LongSupplier energyEjectRate) {
+    public TileComponentEjector(TileEntityMekanism tile, LongSupplier chemicalEjectRate, IntSupplier fluidEjectRate, @Nullable FloatingLongSupplier energyEjectRate) {
         this.tile = tile;
         this.chemicalEjectRate = chemicalEjectRate;
         this.fluidEjectRate = fluidEjectRate;
@@ -163,7 +164,7 @@ public class TileComponentEjector implements ITileComponent, ISpecificContainerT
                     FluidUtils.emit(entry.getValue(), (IExtendedFluidTank) entry.getKey(), tile, fluidEjectRate.getAsInt());
                 } else if (type == TransmissionType.ENERGY) {
                     IEnergyContainer container = (IEnergyContainer) entry.getKey();
-                    CableUtils.emit(entry.getValue(), container, tile, energyEjectRate == null ? container.getMaxEnergy() : energyEjectRate.getAsLong());
+                    CableUtils.emit(entry.getValue(), container, tile, energyEjectRate == null ? container.getMaxEnergy() : energyEjectRate.get());
                 }
             }
         }

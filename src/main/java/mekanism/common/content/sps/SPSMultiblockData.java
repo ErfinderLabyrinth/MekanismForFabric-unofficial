@@ -90,7 +90,7 @@ public class SPSMultiblockData extends MultiblockData implements IValveHandler, 
             double lastProgress = progress;
             final int inputPerAntimatter = MekanismConfig.COMMON.general.spsInputPerAntimatter;
             long inputNeeded = (inputPerAntimatter - inputProcessed) + inputPerAntimatter * (outputTank.getNeeded() - 1);
-            double processable = receivedEnergy.doubleValue() / (double)MekanismConfig.COMMON.general.spsEnergyPerInput;
+            double processable = receivedEnergy.doubleValue() / MekanismConfig.COMMON.general.spsEnergyPerInput.doubleValue();
             if (processable + progress >= inputNeeded) {
                 processed = process(inputNeeded);
                 progress = 0;
@@ -187,7 +187,7 @@ public class SPSMultiblockData extends MultiblockData implements IValveHandler, 
         coilData.coilMap.put(portPos, new CoilData(portPos, side));
     }
 
-    public void supplyCoilEnergy(TileEntitySPSPort tile, long energy) {
+    public void supplyCoilEnergy(TileEntitySPSPort tile, FloatingLong energy) {
         receivedEnergy = receivedEnergy.plusEqual(energy);
         coilData.coilMap.get(tile.getBlockPos()).receiveEnergy(energy);
     }
@@ -196,11 +196,11 @@ public class SPSMultiblockData extends MultiblockData implements IValveHandler, 
         return !inputTank.isEmpty() && outputTank.getNeeded() > 0;
     }
 
-    private static int getCoilLevel(long energy) {
-        if (energy == 0) {
+    private static int getCoilLevel(FloatingLong energy) {
+        if (energy.isZero()) {
             return 0;
         }
-        return 1 + Math.max(0, (int) ((Math.log10((double)energy) - 3) * 1.8));
+        return 1 + Math.max(0, (int) ((Math.log10(energy.doubleValue()) - 3) * 1.8));
     }
 
     @ComputerMethod
@@ -298,7 +298,7 @@ public class SPSMultiblockData extends MultiblockData implements IValveHandler, 
             this.side = side;
         }
 
-        private void receiveEnergy(long energy) {
+        private void receiveEnergy(FloatingLong energy) {
             laserLevel += getCoilLevel(energy);
         }
 

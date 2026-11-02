@@ -1,19 +1,19 @@
 package mekanism.common.block.attribute;
 
+import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.function.LongSupplier;
 
 //TODO: Eventually we may want to make these suppliers be used more like suppliers in that:
 // if the config updates it doesn't require a server restart (or chunk reload to take effect
 public class AttributeEnergy implements Attribute {
 
-    private LongSupplier energyUsage = () -> 0;
+    private FloatingLongSupplier energyUsage = () -> FloatingLong.ZERO;
     // 2 operations (20 secs) worth of ticks * usage
-    private LongSupplier energyStorage = () -> energyUsage.getAsLong() * 400;
+    private FloatingLongSupplier energyStorage = () -> energyUsage.get().multiply(400);
 
-    public AttributeEnergy(@Nullable LongSupplier energyUsage, @Nullable LongSupplier energyStorage) {
+    public AttributeEnergy(@Nullable FloatingLongSupplier energyUsage, @Nullable FloatingLongSupplier energyStorage) {
         if (energyUsage != null) {
             this.energyUsage = energyUsage;
         }
@@ -23,17 +23,17 @@ public class AttributeEnergy implements Attribute {
     }
 
     @NotNull
-    public long getUsage() {
-        return energyUsage.getAsLong();
+    public FloatingLong getUsage() {
+        return energyUsage.get();
     }
 
     @NotNull
-    public long getConfigStorage() {
-        return energyStorage.getAsLong();
+    public FloatingLong getConfigStorage() {
+        return energyStorage.get();
     }
 
     @NotNull
-    public long getStorage() {
-        return Long.max(getConfigStorage(), getUsage());
+    public FloatingLong getStorage() {
+        return getConfigStorage().max(getUsage());
     }
 }

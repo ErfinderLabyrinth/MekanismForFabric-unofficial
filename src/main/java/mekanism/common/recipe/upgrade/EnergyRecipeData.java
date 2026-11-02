@@ -4,18 +4,24 @@ import mekanism.api.DataHandlerUtils;
 import mekanism.api.NBTConstants;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.energy.IMekanismStrictEnergyHandler;
+import mekanism.api.energy.IStrictEnergyHandler;
+import mekanism.api.math.FloatingLong;
+import mekanism.common.capabilities.Capabilities;
 import mekanism.common.capabilities.energy.BasicEnergyContainer;
 import mekanism.common.inventory.SimpleSingleStackStorage;
 import mekanism.common.tile.base.SubstanceType;
 import mekanism.common.tile.base.TileEntityMekanism;
+import mekanism.common.util.ItemDataUtils;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +35,7 @@ public class EnergyRecipeData implements RecipeUpgradeData<EnergyRecipeData> {
         int count = DataHandlerUtils.getMaxId(containers, NBTConstants.CONTAINER);
         energyContainers = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            energyContainers.add(BasicEnergyContainer.create(Long.MAX_VALUE, null));
+            energyContainers.add(BasicEnergyContainer.create(FloatingLong.MAX_VALUE, null));
         }
         DataHandlerUtils.readContainers(energyContainers, containers);
     }
@@ -53,21 +59,22 @@ public class EnergyRecipeData implements RecipeUpgradeData<EnergyRecipeData> {
         }
         Item item = stack.getItem();
         SimpleSingleStackStorage storage = new SimpleSingleStackStorage(stack);
-        EnergyStorage energyStorage = ContainerItemContext.ofSingleSlot(storage).find(EnergyStorage.ITEM);
+        IStrictEnergyHandler energyHandler = ContainerItemContext.ofSingleSlot(storage).find(Capabilities.STRICT_ENERGY_ITEM);
 //        List<IEnergyContainer> energyContainers = new ArrayList<>();
         TileEntityMekanism tile = null;
-        if (energyStorage != null) {
-            //energyContainers.add(BasicEnergyContainer.create(energyHandler.getMaxEnergy(container), null));
+        if (energyHandler != null) {
+            for (int container = 0; container < energyHandler.getEnergyContainerCount(); container++) {
+                energyContainers.add(BasicEnergyContainer.create(energyHandler.getMaxEnergy(container), null));
+            }
         } else if (item instanceof BlockItem blockItem) {
             tile = getTileFromBlock(blockItem.getBlock());
             if (tile == null || !tile.handles(SubstanceType.ENERGY)) {
                 //Something went wrong
                 return null;
             }
-            energyStorage = tile.getEnergyManager().getContainer(null);
-//            for (int container = 0; container < tile.getEnergyContainerCount(); container++) {
-//                energyContainers.add(BasicEnergyContainer.create(tile.getMaxEnergy(container), null));
-//            }
+            for (int container = 0; container < tile.getEnergyContainerCount(); container++) {
+                energyContainers.add(BasicEnergyContainer.create(tile.getMaxEnergy(container), null));
+            }
         } else {
             return null;
         }
@@ -75,42 +82,36 @@ public class EnergyRecipeData implements RecipeUpgradeData<EnergyRecipeData> {
             //We don't actually have any tanks in the output
             return storage.getStack();
         }
-//        IMekanismStrictEnergyHandler outputHandler = new IMekanismStrictEnergyHandler() {
-//            @NotNull
-//            @Override
-//            public List<IEnergyContainer> getEnergyContainer(@Nullable Direction side) {
-//                return energyContainers;
-//            }
-//
-//            @Override
-//            public void onContentsChanged() {
-//            }
-//        };
+        IMekanismStrictEnergyHandler outputHandler = new IMekanismStrictEnergyHandler() {
+            @NotNull
+            @Override
+            public List<IEnergyContainer> getEnergyContainers(@Nullable Direction side) {
+                return energyContainers;
+            }
+
+            @Override
+            public void onContentsChanged() {
+            }
+        };
         boolean hasData = false;
         for (IEnergyContainer energyContainer : this.energyContainers) {
             if (!energyContainer.isEmpty()) {
                 hasData = true;
+                FloatingLong inserted;
                 try(Transaction t=Transaction.openOuter()) {
-                    if (energyStorage.insert(energyContainer.getEnergy(), t) != energyContainer.getEnergy()) {
-                        //If we have a remainder, stop trying to insert as our upgraded item's buffer is just full
-                        t.commit();
-                        break;
-                    }
+                    inserted = outputHandler.insertEnergy(energyContainer.getEnergy(), t);
                     t.commit();
+                }
+                if (!inserted.smallerThan(energyContainer.getEnergy())) {
+                    //If we have a remainder, stop trying to insert as our upgraded item's buffer is just full
+                    break;
                 }
             }
         }
-
-        if (tile != null) {
-            ItemStack stack1 = storage.getStack();
-            tile.saveToItem(stack1);
-            return stack1;
+        if (hasData) {
+            //We managed to transfer it all into valid slots, so save it to the stack
+            ItemDataUtils.writeContainers(stack, NBTConstants.ENERGY_CONTAINERS, energyContainers);
         }
-
-//        if (hasData) {
-//            //We managed to transfer it all into valid slots, so save it to the stack
-//            ItemDataUtils.writeContainers(stack, NBTConstants.ENERGY_CONTAINERS, energyContainers);
-//        }
         return storage.getStack();
     }
 }

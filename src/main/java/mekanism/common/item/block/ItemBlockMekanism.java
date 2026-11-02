@@ -3,6 +3,9 @@ package mekanism.common.item.block;
 import mekanism.api.AutomationType;
 import mekanism.api.NBTConstants;
 import mekanism.api.Upgrade;
+import mekanism.api.energy.IStrictEnergyHandler;
+import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.api.security.IItemOwnerObjectGetter;
 import mekanism.api.security.IOwnerObject;
 import mekanism.api.text.TextComponentUtil;
@@ -31,9 +34,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
-import java.util.function.LongSupplier;
+import java.util.List;
 import java.util.function.Predicate;
 
 public class ItemBlockMekanism<BLOCK extends Block> extends BlockItem implements IItemOwnerObjectGetter, ItemStorageHandler {
@@ -123,10 +125,10 @@ public class ItemBlockMekanism<BLOCK extends Block> extends BlockItem implements
 //    }
 
     @Override
-    public EnergyStorage getEnergyStorage(ContainerItemContext context) {
+    public IStrictEnergyHandler getEnergyStorage(ContainerItemContext context) {
         if (exposesEnergyCap(context.getItemVariant().toStack((int)context.getAmount()))) {
             AttributeEnergy attributeEnergy = Attribute.get(block, AttributeEnergy.class);
-            LongSupplier maxEnergy;
+            FloatingLongSupplier maxEnergy;
             if (Attribute.matches(block, AttributeUpgradeSupport.class, attribute -> attribute.supportedUpgrades().contains(Upgrade.ENERGY))) {
                 //If our block supports energy upgrades, make a more dynamically updating cache for our item's max energy
                 maxEnergy = new UpgradeBasedFloatingLongCache(context.getItemVariant().toStack((int)context.getAmount()), attributeEnergy::getStorage);
@@ -134,7 +136,7 @@ public class ItemBlockMekanism<BLOCK extends Block> extends BlockItem implements
                 //Otherwise, just return that the max is what the base max is
                 maxEnergy = attributeEnergy::getStorage;
             }
-            return new EnergyItemStorage(context, () -> RateLimitEnergyHandler.create(maxEnergy, BasicEnergyContainer.manualOnly, getEnergyCapInsertPredicate()));
+            return new EnergyItemStorage(context, () -> List.of(RateLimitEnergyHandler.create(maxEnergy, BasicEnergyContainer.manualOnly, getEnergyCapInsertPredicate())));
         }
         return null;
     }
@@ -156,17 +158,17 @@ public class ItemBlockMekanism<BLOCK extends Block> extends BlockItem implements
         return null;
     }
 
-    private static class UpgradeBasedFloatingLongCache implements LongSupplier {
+    private static class UpgradeBasedFloatingLongCache implements FloatingLongSupplier {
 
         private final ItemStack stack;
         //TODO: Eventually fix this, ideally we want this to update the overall cached value if this changes because of the config
         // for how much energy a machine can store changes
-        private final LongSupplier baseStorage;
+        private final FloatingLongSupplier baseStorage;
         @Nullable
         private CompoundTag lastNBT;
-        private long value;
+        private FloatingLong value;
 
-        private UpgradeBasedFloatingLongCache(ItemStack stack, LongSupplier baseStorage) {
+        private UpgradeBasedFloatingLongCache(ItemStack stack, FloatingLongSupplier baseStorage) {
             this.stack = stack;
             if (ItemDataUtils.hasData(stack, NBTConstants.COMPONENT_UPGRADE, Tag.TAG_COMPOUND)) {
                 this.lastNBT = ItemDataUtils.getCompound(stack, NBTConstants.COMPONENT_UPGRADE).copy();
@@ -174,21 +176,21 @@ public class ItemBlockMekanism<BLOCK extends Block> extends BlockItem implements
                 this.lastNBT = null;
             }
             this.baseStorage = baseStorage;
-            this.value = MekanismUtils.getMaxEnergy(this.stack, this.baseStorage.getAsLong());
+            this.value = MekanismUtils.getMaxEnergy(this.stack, this.baseStorage.get());
         }
 
         @NotNull
         @Override
-        public long getAsLong() {
+        public FloatingLong get() {
             if (ItemDataUtils.hasData(stack, NBTConstants.COMPONENT_UPGRADE, Tag.TAG_COMPOUND)) {
                 CompoundTag upgrades = ItemDataUtils.getCompound(stack, NBTConstants.COMPONENT_UPGRADE);
                 if (lastNBT == null || !lastNBT.equals(upgrades)) {
                     lastNBT = upgrades.copy();
-                    value = MekanismUtils.getMaxEnergy(stack, baseStorage.getAsLong());
+                    value = MekanismUtils.getMaxEnergy(stack, baseStorage.get());
                 }
             } else if (lastNBT != null) {
                 lastNBT = null;
-                value = MekanismUtils.getMaxEnergy(stack, baseStorage.getAsLong());
+                value = MekanismUtils.getMaxEnergy(stack, baseStorage.get());
             }
             return value;
         }

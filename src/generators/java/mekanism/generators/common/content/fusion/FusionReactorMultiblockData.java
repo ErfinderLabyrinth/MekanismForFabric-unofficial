@@ -174,11 +174,11 @@ public class FusionReactorMultiblockData extends MultiblockData {
         tag.putBoolean(NBTConstants.BURNING, isBurning());
     }
 
-    public void addTemperatureFromEnergyInput(long energyAdded) {
+    public void addTemperatureFromEnergyInput(FloatingLong energyAdded) {
         if (isBurning()) {
-            setPlasmaTemp(getPlasmaTemp() + energyAdded / plasmaHeatCapacity);
+            setPlasmaTemp(getPlasmaTemp() + energyAdded.divide(plasmaHeatCapacity).doubleValue());
         } else {
-            setPlasmaTemp(getPlasmaTemp() + energyAdded / plasmaHeatCapacity * 10);
+            setPlasmaTemp(getPlasmaTemp() + energyAdded.divide(plasmaHeatCapacity).multiply(10).doubleValue());
         }
     }
 
@@ -333,7 +333,7 @@ public class FusionReactorMultiblockData extends MultiblockData {
         if (Math.abs(caseAirHeat) > HeatAPI.EPSILON) {
             heatCapacitor.handleHeat(-caseAirHeat);
             try(Transaction t = Transaction.openOuter()) {
-                energyContainer.insert((long)(caseAirHeat * MekanismGeneratorsConfig.generators.fusionThermocoupleEfficiency), t, AutomationType.INTERNAL);
+                energyContainer.insert(FloatingLong.create(caseAirHeat * MekanismGeneratorsConfig.generators.fusionThermocoupleEfficiency), t, AutomationType.INTERNAL);
                 t.commit();
             }
         }
@@ -506,7 +506,7 @@ public class FusionReactorMultiblockData extends MultiblockData {
     @Override
     public void addSyncables(Consumer<ISyncableData> acceptor, String tag) {
         acceptor.accept(SyncableBoolean.create(() -> burning, newValue -> burning = newValue));
-        acceptor.accept(SyncableLong.create(() -> energyContainer.getEnergy(), newValue -> energyContainer.setEnergy(newValue)));
+        acceptor.accept(SyncableFloatingLong.create(() -> energyContainer.getEnergy(), newValue -> energyContainer.setEnergy(newValue)));
         if (HEAT_TAB.equals(tag)) {
             acceptor.accept(SyncableFluidStack.create(waterTank));
             acceptor.accept(SyncableGasStack.create(steamTank));

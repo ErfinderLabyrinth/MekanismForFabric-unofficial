@@ -1258,11 +1258,8 @@ public class MekanismLangProvider extends BaseLanguageProvider {
         add(builder, MekanismLang.ENERGY_JOULES, "Joule");
         add(builder, MekanismLang.ENERGY_JOULES_PLURAL, "Joules");
         add(builder, MekanismLang.ENERGY_JOULES_SHORT, "J");
-        add(builder, MekanismLang.ENERGY_FORGE, "Forge Energy");
-        add(builder, MekanismLang.ENERGY_FORGE_SHORT, "FE");
-        add(builder, MekanismLang.ENERGY_EU, "Electrical Unit");
-        add(builder, MekanismLang.ENERGY_EU_PLURAL, "Electrical Units");
-        add(builder, MekanismLang.ENERGY_EU_SHORT, "EU");
+        add(builder, MekanismLang.ENERGY_TECH_REBORN, "TechReborn Energy");
+        add(builder, MekanismLang.ENERGY_TECH_REBORN_SHORT, "E");
         //Network Reader
         add(builder, MekanismLang.NETWORK_READER_BORDER, "%1$s %2$s %1$s");
         add(builder, MekanismLang.NETWORK_READER_TEMPERATURE, " *Temperature: %1$s");

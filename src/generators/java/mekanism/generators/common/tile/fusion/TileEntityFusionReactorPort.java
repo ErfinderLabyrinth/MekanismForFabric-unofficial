@@ -41,7 +41,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 public class TileEntityFusionReactorPort extends TileEntityFusionReactorBlock implements IMultiblockEjector {
 
@@ -90,7 +89,7 @@ public class TileEntityFusionReactorPort extends TileEntityFusionReactorBlock im
     protected IEnergyContainerHolder getInitialEnergyContainers(IContentsListener listener) {
         return new IEnergyContainerHolder() {
             @Override
-            public @NotNull EnergyStorage getEnergyContainers(@Nullable Direction side) {
+            public @NotNull List<IEnergyContainer> getEnergyContainers(@Nullable Direction side) {
                 return getMultiblock().getEnergyStorage(side);
             }
 

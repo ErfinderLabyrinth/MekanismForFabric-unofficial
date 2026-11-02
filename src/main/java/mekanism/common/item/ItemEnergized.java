@@ -1,6 +1,9 @@
 package mekanism.common.item;
 
 import mekanism.api.AutomationType;
+import mekanism.api.energy.IStrictEnergyHandler;
+import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.common.capabilities.energy.BasicEnergyContainer;
 import mekanism.common.capabilities.energy.item.RateLimitEnergyHandler;
 import mekanism.common.config.MekanismConfig;
@@ -18,25 +21,23 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
-import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
 public class ItemEnergized extends Item implements ICustomCreativeTabContents, ItemStorageHandler {
 
-    private final LongSupplier chargeRateSupplier;
-    private final LongSupplier maxEnergySupplier;
+    private final FloatingLongSupplier chargeRateSupplier;
+    private final FloatingLongSupplier maxEnergySupplier;
     private final Predicate<@NotNull AutomationType> canExtract;
     private final Predicate<@NotNull AutomationType> canInsert;
 
-    public ItemEnergized(LongSupplier chargeRateSupplier, LongSupplier maxEnergySupplier, Properties properties) {
+    public ItemEnergized(FloatingLongSupplier chargeRateSupplier, FloatingLongSupplier maxEnergySupplier, Properties properties) {
         this(chargeRateSupplier, maxEnergySupplier, BasicEnergyContainer.manualOnly, BasicEnergyContainer.alwaysTrue, properties);
     }
 
-    public ItemEnergized(LongSupplier chargeRateSupplier, LongSupplier maxEnergySupplier, Predicate<@NotNull AutomationType> canExtract,
-          Predicate<@NotNull AutomationType> canInsert, Properties properties) {
+    public ItemEnergized(FloatingLongSupplier chargeRateSupplier, FloatingLongSupplier maxEnergySupplier, Predicate<@NotNull AutomationType> canExtract,
+                         Predicate<@NotNull AutomationType> canInsert, Properties properties) {
         super(properties.stacksTo(1));
         this.chargeRateSupplier = chargeRateSupplier;
         this.maxEnergySupplier = maxEnergySupplier;
@@ -66,26 +67,15 @@ public class ItemEnergized extends Item implements ICustomCreativeTabContents, I
 
     @Override
     public void addItems(CreativeModeTab.Output tabOutput) {
-        tabOutput.accept(StorageUtils.getFilledEnergyVariant(new ItemStack(this)));
+        tabOutput.accept(StorageUtils.getFilledEnergyVariant(new ItemStack(this), maxEnergySupplier.get()));
     }
 
-    protected long getMaxEnergy(ItemStack stack) {
-        return maxEnergySupplier.getAsLong();
+    protected FloatingLong getMaxEnergy(ItemStack stack) {
+        return maxEnergySupplier.get();
     }
 
-    protected long getChargeRate(ItemStack stack) {
-        return chargeRateSupplier.getAsLong();
-    }
-
-    public static void register() {
-        //Note: We interact with this capability using "manual" as the automation type, to ensure we can properly bypass the energy limit for extracting
-        // Internal is used by the "null" side, which is what will get used for most items
-        EnergyStorage.ITEM.registerFallback((stack, context) -> {
-            if(stack.getItem() instanceof ItemEnergized item) {
-                return RateLimitEnergyHandler.create(() -> item.getChargeRate(stack), () -> item.getMaxEnergy(stack), item.canExtract, item.canInsert);
-            }
-            return null;
-        });
+    protected FloatingLong getChargeRate(ItemStack stack) {
+        return chargeRateSupplier.get();
     }
 
     @Override
@@ -99,9 +89,9 @@ public class ItemEnergized extends Item implements ICustomCreativeTabContents, I
     }
 
     @Override
-    public EnergyStorage getEnergyStorage(ContainerItemContext context) {
+    public IStrictEnergyHandler getEnergyStorage(ContainerItemContext context) {
         ItemStack stack = context.getItemVariant().toStack();
         ItemEnergized item = (ItemEnergized) stack.getItem();
-        return new EnergyItemStorage(context, () -> RateLimitEnergyHandler.create(() -> item.getChargeRate(stack), () -> item.getMaxEnergy(stack), item.canExtract, item.canInsert));
+        return new EnergyItemStorage(context, () -> List.of(RateLimitEnergyHandler.create(() -> item.getChargeRate(stack), () -> item.getMaxEnergy(stack), item.canExtract, item.canInsert)));
     }
 }

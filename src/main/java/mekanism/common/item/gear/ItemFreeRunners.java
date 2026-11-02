@@ -3,6 +3,7 @@ package mekanism.common.item.gear;
 import mekanism.api.IIncrementalEnum;
 import mekanism.api.NBTConstants;
 import mekanism.api.annotations.NothingNullByDefault;
+import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.math.MathUtils;
 import mekanism.api.text.EnumColor;
 import mekanism.api.text.IHasTextComponent;
@@ -25,16 +26,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.ArmorMaterial;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
 
@@ -58,7 +53,7 @@ public class ItemFreeRunners extends ItemSpecialArmor implements IItemHUDProvide
 
     @Override
     public void addItems(CreativeModeTab.Output tabOutput) {
-        tabOutput.accept(StorageUtils.getFilledEnergyVariant(new ItemStack(this)));
+        tabOutput.accept(StorageUtils.getFilledEnergyVariant(new ItemStack(this), MekanismConfig.COMMON.gear.freeRunnerMaxEnergy));
     }
 
     @Override
@@ -89,9 +84,9 @@ public class ItemFreeRunners extends ItemSpecialArmor implements IItemHUDProvide
 //    }
 
     @Override
-    public EnergyStorage getEnergyStorage(ContainerItemContext context) {
-        return new EnergyItemStorage(context, () -> RateLimitEnergyHandler.create(() -> MekanismConfig.COMMON.gear.freeRunnerChargeRate, () -> MekanismConfig.COMMON.gear.freeRunnerMaxEnergy,
-                BasicEnergyContainer.manualOnly, BasicEnergyContainer.alwaysTrue));
+    public IStrictEnergyHandler getEnergyStorage(ContainerItemContext context) {
+        return new EnergyItemStorage(context, () -> List.of(RateLimitEnergyHandler.create(() -> MekanismConfig.COMMON.gear.freeRunnerChargeRate, () -> MekanismConfig.COMMON.gear.freeRunnerMaxEnergy,
+                BasicEnergyContainer.manualOnly, BasicEnergyContainer.alwaysTrue)));
     }
 
     public FreeRunnerMode getMode(ItemStack itemStack) {

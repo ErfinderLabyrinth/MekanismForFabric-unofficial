@@ -5,9 +5,13 @@ import com.google.common.collect.ImmutableMultimap.Builder;
 import com.google.common.collect.Multimap;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMaps;
+import mekanism.api.AutomationType;
 import mekanism.api.IDisableableEnum;
 import mekanism.api.NBTConstants;
 import mekanism.api.annotations.NothingNullByDefault;
+import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.energy.IStrictEnergyHandler;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.math.MathUtils;
 import mekanism.api.radial.IRadialDataHelper;
 import mekanism.api.radial.RadialData;
@@ -50,17 +54,11 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.DiggerItem;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.Tiers;
-import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
 import java.util.Map;
@@ -79,7 +77,7 @@ public class ItemAtomicDisassembler extends DiggerItem implements CreativeTabDef
     public static ItemStack fullyChargedStack() {
         ItemAtomicDisassembler disassembler = MekanismItems.ATOMIC_DISASSEMBLER.get();
         ItemStack stack = new ItemStack(disassembler);
-        return StorageUtils.getFilledEnergyVariant(stack);
+        return StorageUtils.getFilledEnergyVariant(stack, disassembler.getMaxEnergy());
     }
 
     private final AttributeCache attributeCache;
@@ -123,13 +121,13 @@ public class ItemAtomicDisassembler extends DiggerItem implements CreativeTabDef
     public boolean hurtEnemy(@NotNull ItemStack stack, @NotNull LivingEntity target, @NotNull LivingEntity attacker) {
         if(attacker.getItemInHand(InteractionHand.MAIN_HAND) == stack) {
             SimpleSingleStackStorage storage = new SimpleSingleStackStorage(stack);
-            EnergyStorage energyStorage = ContainerItemContext.ofSingleSlot(storage).find(EnergyStorage.ITEM);
-            if (energyStorage != null && energyStorage.getAmount() != 0) {
+            IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, ContainerItemContext.ofSingleSlot(storage), 0);
+            if (energyContainer != null && !energyContainer.isEmpty()) {
                 //Try to extract full energy, even if we have a lower damage amount this is fine as that just means
                 // we don't have enough energy, but we will remove as much as we can, which is how much corresponds
                 // to the amount of damage we will actually do
                 try(Transaction t=Transaction.openOuter()) {
-                    energyStorage.extract(MekanismConfig.COMMON.gear.disassemblerEnergyUsageWeapon, t);
+                    energyContainer.extract(MekanismConfig.COMMON.gear.disassemblerEnergyUsageWeapon, t, AutomationType.MANUAL);
                     t.commit();
                 }
             }
@@ -140,19 +138,19 @@ public class ItemAtomicDisassembler extends DiggerItem implements CreativeTabDef
 
     @Override
     public float getDestroySpeed(@NotNull ItemStack stack, @NotNull BlockState state) {
-        EnergyStorage energyStorage = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
-        if (energyStorage == null) {
+        IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, 0);
+        if (energyContainer == null) {
             return 0;
         }
         //Use raw hardness to get the best guess of if it is zero or not
-        long energyRequired = getDestroyEnergy(stack, state.destroySpeed);
-        long energyAvailable;
+        FloatingLong energyRequired = getDestroyEnergy(stack, state.destroySpeed);
+        FloatingLong energyAvailable;
         try(Transaction t=Transaction.openOuter()) {
-            energyAvailable = energyStorage.extract(energyRequired, t);
+            energyAvailable = energyContainer.extract(energyRequired, t, AutomationType.MANUAL);
         }
-        if (energyAvailable < energyRequired) {
+        if (energyAvailable.smallerThan(energyRequired)) {
             //If we can't extract all the energy we need to break it go at base speed reduced by how much we actually have available
-            return DisassemblerMode.NORMAL.getEfficiency() * energyAvailable / (float)energyRequired;
+            return DisassemblerMode.NORMAL.getEfficiency() * energyAvailable.divide(energyRequired).floatValue();
         }
         return getMode(stack).getEfficiency();
     }
@@ -160,10 +158,10 @@ public class ItemAtomicDisassembler extends DiggerItem implements CreativeTabDef
     @Override
     public boolean mineBlock(@NotNull ItemStack stack, @NotNull Level world, @NotNull BlockState state, @NotNull BlockPos pos, @NotNull LivingEntity entityliving) {
         SimpleSingleStackStorage storage = new SimpleSingleStackStorage(stack);
-        EnergyStorage energyStorage = ContainerItemContext.ofSingleSlot(storage).find(EnergyStorage.ITEM);
-        if (energyStorage != null) {
+        IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, ContainerItemContext.ofSingleSlot(storage), 0);
+        if (energyContainer != null) {
             try(Transaction t=Transaction.openOuter()) {
-                energyStorage.extract(getDestroyEnergy(stack, state.getDestroySpeed(world, pos)), t);
+                energyContainer.extract(getDestroyEnergy(stack, state.getDestroySpeed(world, pos)), t, AutomationType.MANUAL);
                 t.commit();
             }
         }
@@ -177,39 +175,39 @@ public class ItemAtomicDisassembler extends DiggerItem implements CreativeTabDef
             return super.allowContinuingBlockBreaking(player, oldStack, newStack);
         }
 
-        EnergyStorage energyStorage = ContainerItemContext.forPlayerInteraction(player, InteractionHand.MAIN_HAND).find(EnergyStorage.ITEM);
-        if (energyStorage != null && getMode(newStack) == DisassemblerMode.VEIN) {
+        IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(newStack, ContainerItemContext.forPlayerInteraction(player, InteractionHand.MAIN_HAND), 0);
+        if (energyContainer != null && getMode(newStack) == DisassemblerMode.VEIN) {
             BlockPos pos = ((ServerPlayer)player).gameMode.destroyPos;
             Level world = player.level();
             BlockState state = world.getBlockState(pos);
-            long baseDestroyEnergy = getDestroyEnergy(newStack);
-            long energyRequired = getDestroyEnergy(baseDestroyEnergy, state.getDestroySpeed(world, pos));
-            long canExtracted;
+            FloatingLong baseDestroyEnergy = getDestroyEnergy(newStack);
+            FloatingLong energyRequired = getDestroyEnergy(baseDestroyEnergy, state.getDestroySpeed(world, pos));
+            FloatingLong canExtracted;
             try(Transaction t=Transaction.openOuter()) {
-                canExtracted = energyStorage.extract(energyRequired, t);
+                canExtracted = energyContainer.extract(energyRequired, t, AutomationType.MANUAL);
             }
-            if (canExtracted >= energyRequired) {
+            if (canExtracted.greaterOrEqual(energyRequired)) {
                 // Only allow mining things that are considered an ore
                 if (ModuleVeinMiningUnit.canVeinBlock(state) && state.is(MekanismTags.Blocks.ATOMIC_DISASSEMBLER_ORE)) {
                     Object2IntMap<BlockPos> found = ModuleVeinMiningUnit.findPositions(world, Map.of(pos, state), 0, Reference2BooleanMaps.singleton(state.getBlock(), true));
-                    MekanismUtils.veinMineArea(energyStorage, energyRequired, world, pos, (ServerPlayer) player, newStack, this, found, hardness -> 0,
-                            (hardness, distance, bs) -> (long) (getDestroyEnergy(baseDestroyEnergy, hardness) * 0.5 * Math.pow(distance, 1.5)));
+                    MekanismUtils.veinMineArea(energyContainer, energyRequired, world, pos, (ServerPlayer) player, newStack, this, found, hardness -> FloatingLong.ZERO,
+                            (hardness, distance, bs) -> getDestroyEnergy(baseDestroyEnergy, hardness).multiply(0.5 * Math.pow(distance, 1.5)));
                 }
             }
         }
         return super.allowContinuingBlockBreaking(player, oldStack, newStack);
     }
 
-    private long getDestroyEnergy(ItemStack itemStack, float hardness) {
+    private FloatingLong getDestroyEnergy(ItemStack itemStack, float hardness) {
         return getDestroyEnergy(getDestroyEnergy(itemStack), hardness);
     }
 
-    private long getDestroyEnergy(long baseDestroyEnergy, float hardness) {
-        return hardness == 0 ? baseDestroyEnergy / 2 : baseDestroyEnergy;
+    private FloatingLong getDestroyEnergy(FloatingLong baseDestroyEnergy, float hardness) {
+        return hardness == 0 ? baseDestroyEnergy.divide(2) : baseDestroyEnergy;
     }
 
-    private long getDestroyEnergy(ItemStack itemStack) {
-        return MekanismConfig.COMMON.gear.disassemblerEnergyUsage * getMode(itemStack).getEfficiency();
+    private FloatingLong getDestroyEnergy(ItemStack itemStack) {
+        return MekanismConfig.COMMON.gear.disassemblerEnergyUsage.multiply(getMode(itemStack).getEfficiency());
     }
 
     @Override
@@ -232,10 +230,10 @@ public class ItemAtomicDisassembler extends DiggerItem implements CreativeTabDef
     @Override
     public Multimap<Attribute, AttributeModifier> getAttributeModifiers(@NotNull ItemStack stack, @NotNull EquipmentSlot slot) {
         if (slot == EquipmentSlot.MAINHAND) {
-            EnergyStorage energyStorage = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
-            long energy = energyStorage == null ? 0 : energyStorage.getAmount();
-            long energyCost = MekanismConfig.COMMON.gear.disassemblerEnergyUsageWeapon;
-            if (energy > energyCost) {
+            IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, 0);
+            FloatingLong energy = energyContainer == null ? FloatingLong.ZERO : energyContainer.getEnergy();
+            FloatingLong energyCost = MekanismConfig.COMMON.gear.disassemblerEnergyUsageWeapon;
+            if (energy.greaterOrEqual(energyCost)) {
                 //If we have enough energy to act at full damage, use the cached multimap rather than creating a new one
                 // This will be the case the vast majority of the time
                 return attributeCache.get();
@@ -243,7 +241,7 @@ public class ItemAtomicDisassembler extends DiggerItem implements CreativeTabDef
             //If we don't have enough power use it at a reduced power level
             int minDamage = MekanismConfig.COMMON.gear.disassemblerMinDamage;
             int damageDifference = MekanismConfig.COMMON.gear.disassemblerMaxDamage - minDamage;
-            double damage = minDamage + (double) (damageDifference * energy) / energyCost;
+            double damage = minDamage + damageDifference * energy.divideToLevel(energyCost);
             ImmutableMultimap.Builder<Attribute, AttributeModifier> builder = ImmutableMultimap.builder();
             builder.put(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_UUID, "Weapon modifier", damage, Operation.ADDITION));
             builder.put(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_UUID, "Weapon modifier", MekanismConfig.COMMON.gear.disassemblerAttackSpeed, Operation.ADDITION));
@@ -304,21 +302,21 @@ public class ItemAtomicDisassembler extends DiggerItem implements CreativeTabDef
 
     @Override
     public void addItems(CreativeModeTab.Output tabOutput) {
-        tabOutput.accept(StorageUtils.getFilledEnergyVariant(new ItemStack(this)));
+        tabOutput.accept(StorageUtils.getFilledEnergyVariant(new ItemStack(this), getMaxEnergy()));
     }
 
-    protected long getMaxEnergy(ItemStack stack) {
+    protected FloatingLong getMaxEnergy() {
         return MekanismConfig.COMMON.gear.disassemblerMaxEnergy;
     }
 
-    protected long getChargeRate(ItemStack stack) {
+    protected FloatingLong getChargeRate() {
         return MekanismConfig.COMMON.gear.disassemblerChargeRate;
     }
 
     @Override
-    public EnergyStorage getEnergyStorage(ContainerItemContext context) {
-        return new EnergyItemStorage(context, () -> RateLimitEnergyHandler.create(() -> MekanismConfig.COMMON.gear.disassemblerChargeRate, () -> MekanismConfig.COMMON.gear.disassemblerMaxEnergy,
-                BasicEnergyContainer.manualOnly, BasicEnergyContainer.alwaysTrue));
+    public IStrictEnergyHandler getEnergyStorage(ContainerItemContext context) {
+        return new EnergyItemStorage(context, () -> List.of(RateLimitEnergyHandler.create(() -> MekanismConfig.COMMON.gear.disassemblerChargeRate, () -> MekanismConfig.COMMON.gear.disassemblerMaxEnergy,
+                BasicEnergyContainer.manualOnly, BasicEnergyContainer.alwaysTrue)));
     }
 
     @NothingNullByDefault

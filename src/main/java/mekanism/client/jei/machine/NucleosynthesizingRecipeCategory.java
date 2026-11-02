@@ -1,6 +1,7 @@
 package mekanism.client.jei.machine;
 
 import mekanism.api.chemical.gas.GasStack;
+import mekanism.api.math.FloatingLong;
 import mekanism.api.recipes.NucleosynthesizingRecipe;
 import mekanism.client.gui.element.GuiInnerScreen;
 import mekanism.client.gui.element.bar.GuiDynamicHorizontalRateBar;
@@ -51,13 +52,13 @@ public class NucleosynthesizingRecipeCategory extends BaseRecipeCategory<Nucleos
         gasInput = addElement(GuiGasGauge.getDummy(GaugeType.SMALL_MED.with(DataType.INPUT), this, 5, 18));
         addElement(new GuiEnergyGauge(new IEnergyInfoHandler() {
             @Override
-            public long getEnergy() {
-                return 1;
+            public FloatingLong getEnergy() {
+                return FloatingLong.ONE;
             }
 
             @Override
-            public long getMaxEnergy() {
-                return 1;
+            public FloatingLong getMaxEnergy() {
+                return FloatingLong.ONE;
             }
         }, GaugeType.SMALL_MED, this, 172, 18));
         rateBar = addElement(new GuiDynamicHorizontalRateBar(this, getBarProgressTimer(), 5, 88, 183,

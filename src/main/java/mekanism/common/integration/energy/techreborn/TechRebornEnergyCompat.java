@@ -1,4 +1,4 @@
-package mekanism.common.integration.energy.teamreborn;
+package mekanism.common.integration.energy.techreborn;
 
 import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.common.integration.energy.IEnergyCompat;
@@ -11,16 +11,16 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import team.reborn.energy.api.EnergyStorage;
 
-public class TeamRebornEnergyCompat implements IEnergyCompat<EnergyStorage> {
+public class TechRebornEnergyCompat implements IEnergyCompat<EnergyStorage> {
 
     @Override
     public boolean isUsable() {
-        return UnitDisplayUtils.EnergyUnit.FORGE_ENERGY.isEnabled();
+        return UnitDisplayUtils.EnergyUnit.TECH_REBORN_ENERGY.isEnabled();
     }
 
     @Override
     public EnergyStorage getHandlerAs(IStrictEnergyHandler handler) {
-        return TeamRebornEnergyIntegration.createWrapper(handler);
+        return TechRebornEnergyIntegration.createWrapper(handler);
     }
 
     @Override
@@ -29,7 +29,7 @@ public class TeamRebornEnergyCompat implements IEnergyCompat<EnergyStorage> {
         if(storage == null) {
             return null;
         }
-        return TeamRebornStrictEnergyHandler.createWrapper(storage);
+        return TechRebornStrictEnergyHandler.createWrapper(storage);
     }
 
     @Override
@@ -38,6 +38,6 @@ public class TeamRebornEnergyCompat implements IEnergyCompat<EnergyStorage> {
         if(storage == null) {
             return null;
         }
-        return TeamRebornStrictEnergyHandler.createWrapper(storage);
+        return TechRebornStrictEnergyHandler.createWrapper(storage);
     }
 }

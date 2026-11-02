@@ -6,6 +6,7 @@ import mekanism.api.gear.ICustomModule;
 import mekanism.api.gear.IHUDElement;
 import mekanism.api.gear.IModule;
 import mekanism.api.gear.IModuleHelper;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.config.MekanismConfig;
 import mekanism.common.item.gear.ItemMekaSuitArmor;
 import mekanism.common.registries.MekanismFluids;
@@ -30,16 +31,16 @@ public class ModuleNutritionalInjectionUnit implements ICustomModule<ModuleNutri
 
     @Override
     public void tickServer(IModule<ModuleNutritionalInjectionUnit> module, Player player) {
-        long usage = MekanismConfig.COMMON.gear.mekaSuitEnergyUsageNutritionalInjection;
+        FloatingLong usage = MekanismConfig.COMMON.gear.mekaSuitEnergyUsageNutritionalInjection;
         if (MekanismUtils.isPlayingMode(player) && player.canEat(false)) {
             //Check if we can use a single iteration of it
             ItemStack container = module.getContainer();
             ItemMekaSuitArmor item = (ItemMekaSuitArmor) container.getItem();
             long needed = Math.min(20 - player.getFoodData().getFoodLevel(),
                   item.getContainedFluid(container, MekanismFluids.NUTRITIONAL_PASTE.getFluidStack(1)).amount() / MekanismConfig.COMMON.general.nutritionalPasteMBPerFood);
-            long toFeed = Math.min(module.getContainerEnergy() / usage, needed);
+            long toFeed = Math.min(module.getContainerEnergy().divideToLong(usage), needed);
             if (toFeed > 0) {
-                module.useEnergy(player, usage * toFeed);
+                module.useEnergy(player, usage.multiply(toFeed));
                 ContainerItemContext context = ContainerItemContext.ofSingleSlot(module.getContainerStorage());
                 Storage<FluidVariant> fluidStorage = context.find(FluidStorage.ITEM);
                 if (fluidStorage != null) {

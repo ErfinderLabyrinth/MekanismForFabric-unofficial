@@ -3,6 +3,7 @@ package mekanism.common.registries;
 import com.google.common.collect.HashBasedTable;
 import com.google.common.collect.Table;
 import mekanism.api.Upgrade;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.MekanismLang;
 import mekanism.common.block.BlockPersonalStorage;
 import mekanism.common.block.attribute.*;
@@ -41,7 +42,7 @@ public class MekanismBlockTypes {
     private MekanismBlockTypes() {
     }
 
-    private static final long RESISTIVE_HEATER_BASE_USAGE = 100;
+    private static final FloatingLong RESISTIVE_HEATER_BASE_USAGE = FloatingLong.createConst(100);
 
     private static final Table<FactoryTier, FactoryType, Factory<?>> FACTORIES = HashBasedTable.create();
 
@@ -189,7 +190,7 @@ public class MekanismBlockTypes {
           .createMachine(() -> MekanismTileEntityTypes.ELECTROLYTIC_SEPARATOR, MekanismLang.DESCRIPTION_ELECTROLYTIC_SEPARATOR)
           .withGui(() -> MekanismContainerTypes.ELECTROLYTIC_SEPARATOR)
           .withSound(MekanismSounds.ELECTROLYTIC_SEPARATOR)
-          .withEnergyConfig(() -> MekanismConfig.COMMON.general.FROM_H2 * 2, () -> MekanismConfig.COMMON.storage.electrolyticSeparator)
+          .withEnergyConfig(() -> MekanismConfig.COMMON.general.FROM_H2.multiply(2), () -> MekanismConfig.COMMON.storage.electrolyticSeparator)
           .withCustomShape(BlockShapes.ELECTROLYTIC_SEPARATOR)
           .withComputerSupport("electrolyticSeparator")
           .build();

@@ -1,8 +1,11 @@
 package mekanism.common.content.gear.mekatool;
 
+import mekanism.api.AutomationType;
 import mekanism.api.annotations.ParametersAreNotNullByDefault;
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.gear.ICustomModule;
 import mekanism.api.gear.IModule;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.config.MekanismConfig;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
@@ -27,7 +30,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.function.Predicate;
 
@@ -62,10 +64,10 @@ public class ModuleShearingUnit implements ICustomModule<ModuleShearingUnit> {
     @Override
     public InteractionResult onInteract(IModule<ModuleShearingUnit> module, Player player, LivingEntity entity, InteractionHand hand) {
         if (entity instanceof Shearable) {
-            long cost = MekanismConfig.COMMON.gear.mekaToolEnergyUsageShearEntity;
-            EnergyStorage energyContainer = module.getEnergyContainer();
-            if (cost == 0 || energyContainer != null && energyContainer.getAmount() >= cost &&
-                                 shearEntity(energyContainer, entity, player, module.getContainer(), entity.level(), entity.blockPosition())) {
+            FloatingLong cost = MekanismConfig.COMMON.gear.mekaToolEnergyUsageShearEntity;
+            IEnergyContainer energyContainer = module.getEnergyContainer();
+            if (cost.isZero() || energyContainer != null && energyContainer.getEnergy().greaterOrEqual(cost) &&
+                    shearEntity(energyContainer, entity, player, module.getContainer(), entity.level(), entity.blockPosition())) {
                 return InteractionResult.SUCCESS;
             }
         }
@@ -105,9 +107,9 @@ public class ModuleShearingUnit implements ICustomModule<ModuleShearingUnit> {
     }
 
     //Modified copy of ShearsDispenseItemBehavior#tryShearLivingEntity to work with IForgeShearable
-    private boolean tryShearLivingEntity(@Nullable EnergyStorage energyContainer, ServerLevel world, BlockPos pos, ItemStack stack) {
-        long cost = MekanismConfig.COMMON.gear.mekaToolEnergyUsageShearEntity;
-        if (cost == 0 || energyContainer != null && energyContainer.getAmount() >= MekanismConfig.COMMON.gear.mekaToolEnergyUsageShearEntity) {
+    private boolean tryShearLivingEntity(@Nullable IEnergyContainer energyContainer, ServerLevel world, BlockPos pos, ItemStack stack) {
+        FloatingLong cost = MekanismConfig.COMMON.gear.mekaToolEnergyUsageShearEntity;
+        if (cost.isZero() || energyContainer != null && energyContainer.getEnergy().greaterOrEqual(MekanismConfig.COMMON.gear.mekaToolEnergyUsageShearEntity)) {
             for (LivingEntity entity : world.getEntitiesOfClass(LivingEntity.class, new AABB(pos), SHEARABLE)) {
                 if (shearEntity(energyContainer, entity, null, stack, world, pos)) {
                     return true;
@@ -117,7 +119,7 @@ public class ModuleShearingUnit implements ICustomModule<ModuleShearingUnit> {
         return false;
     }
 
-    private boolean shearEntity(@Nullable EnergyStorage energyContainer, LivingEntity entity, @Nullable Player player, ItemStack stack, Level world, BlockPos pos) {
+    private boolean shearEntity(@Nullable IEnergyContainer energyContainer, LivingEntity entity, @Nullable Player player, ItemStack stack, Level world, BlockPos pos) {
         Shearable target = (Shearable) entity;
         if (target.readyForShearing()) {
             if (!world.isClientSide) {
@@ -132,7 +134,7 @@ public class ModuleShearingUnit implements ICustomModule<ModuleShearingUnit> {
 //                }
                 if (energyContainer != null) {
                     try(Transaction t=Transaction.openOuter()) {
-                        energyContainer.extract(MekanismConfig.COMMON.gear.mekaToolEnergyUsageShearEntity, t);
+                        energyContainer.extract(MekanismConfig.COMMON.gear.mekaToolEnergyUsageShearEntity, t, AutomationType.MANUAL);
                         t.commit();
                     }
                 }

@@ -5,10 +5,16 @@ import mekanism.common.capabilities.holder.IHolder;
 import net.minecraft.core.Direction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
+
+import java.util.List;
 
 public interface IEnergyContainerHolder extends IHolder<IEnergyContainer> {
 
     @NotNull
-    EnergyStorage getEnergyContainers(@Nullable Direction side);
+    List<IEnergyContainer> getEnergyContainers(@Nullable Direction side);
+
+    @Override
+    default List<IEnergyContainer> getAll() {
+        return getEnergyContainers(null);
+    }
 }

@@ -4,6 +4,8 @@ import mekanism.api.AutomationType;
 import mekanism.api.IContentsListener;
 import mekanism.api.Upgrade;
 import mekanism.api.annotations.NothingNullByDefault;
+import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.common.block.attribute.Attribute;
 import mekanism.common.block.attribute.AttributeEnergy;
 import mekanism.common.tile.base.TileEntityMekanism;
@@ -38,11 +40,11 @@ public class MachineEnergyContainer<TILE extends TileEntityMekanism> extends Bas
     }
 
     protected final TILE tile;
-    private final long baseEnergyPerTick;
-    private long currentMaxEnergy;
-    protected long currentEnergyPerTick;
+    private final FloatingLong baseEnergyPerTick;
+    private FloatingLong currentMaxEnergy;
+    protected FloatingLong currentEnergyPerTick;
 
-    protected MachineEnergyContainer(long maxEnergy, long energyPerTick, Predicate<@NotNull AutomationType> canExtract,
+    protected MachineEnergyContainer(FloatingLong maxEnergy, FloatingLong energyPerTick, Predicate<@NotNull AutomationType> canExtract,
           Predicate<@NotNull AutomationType> canInsert, TILE tile, @Nullable IContentsListener listener) {
         super(maxEnergy, canExtract, canInsert, listener);
         this.baseEnergyPerTick = energyPerTick;
@@ -56,31 +58,31 @@ public class MachineEnergyContainer<TILE extends TileEntityMekanism> extends Bas
     }
 
     @Override
-    public long getMaxEnergy() {
+    public FloatingLong getMaxEnergy() {
         return currentMaxEnergy;
     }
 
-    public long getBaseMaxEnergy() {
+    public FloatingLong getBaseMaxEnergy() {
         return super.getMaxEnergy();
     }
 
-    public void setMaxEnergy(long maxEnergy) {
+    public void setMaxEnergy(FloatingLong maxEnergy) {
         Objects.requireNonNull(maxEnergy, "Max energy cannot be null");
         this.currentMaxEnergy = maxEnergy;
-        if (getEnergy() > getMaxEnergy()) {
+        if (getEnergy().greaterThan(getMaxEnergy())) {
             setEnergy(getMaxEnergy());
         }
     }
 
-    public long getEnergyPerTick() {
+    public FloatingLong getEnergyPerTick() {
         return currentEnergyPerTick;
     }
 
-    public long getBaseEnergyPerTick() {
+    public FloatingLong getBaseEnergyPerTick() {
         return baseEnergyPerTick;
     }
 
-    public void setEnergyPerTick(long energyPerTick) {
+    public void setEnergyPerTick(FloatingLong energyPerTick) {
         this.currentEnergyPerTick = energyPerTick;
     }
 

@@ -22,12 +22,7 @@ public interface IEnergyConversionHelper {
     IEnergyConversion jouleConversion();
 
     /**
-     * @return The conversion rate config between Joules and Forge Energy.
+     * @return The conversion rate config between Joules and TechReborn Energy.
      */
-    IEnergyConversion feConversion();
-
-    /**
-     * @return The conversion rate config between Joules and IC2's EU.
-     */
-    IEnergyConversion euConversion();
+    IEnergyConversion techRebornConversion();
 }

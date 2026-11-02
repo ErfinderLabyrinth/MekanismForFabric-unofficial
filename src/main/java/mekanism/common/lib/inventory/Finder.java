@@ -3,7 +3,6 @@ package mekanism.common.lib.inventory;
 import mekanism.common.lib.WildcardMatcher;
 import mekanism.common.util.InventoryUtils;
 import mekanism.common.util.MekanismUtils;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;

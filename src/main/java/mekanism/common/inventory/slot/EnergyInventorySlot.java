@@ -1,25 +1,27 @@
 package mekanism.common.inventory.slot;
 
+import mekanism.api.AutomationType;
 import mekanism.api.IContentsListener;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.math.FloatingLong;
 import mekanism.api.recipes.ItemStackToEnergyRecipe;
 import mekanism.common.integration.energy.EnergyCompatUtils;
 import mekanism.common.inventory.container.slot.ContainerSlotType;
 import mekanism.common.inventory.container.slot.SlotOverlay;
 import mekanism.common.recipe.MekanismRecipeType;
+import mekanism.common.storage.util.TransactionPredicate;
 import mekanism.common.util.MekanismUtils;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.Objects;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 @NothingNullByDefault
@@ -39,18 +41,18 @@ public class EnergyInventorySlot extends BasicInventorySlot {
     public static EnergyInventorySlot fillOrConvert(IEnergyContainer energyContainer, Supplier<Level> worldSupplier, @Nullable IContentsListener listener, int x, int y) {
         Objects.requireNonNull(energyContainer, "Energy container cannot be null");
         Objects.requireNonNull(worldSupplier, "World supplier cannot be null");
-        return new EnergyInventorySlot(energyContainer, worldSupplier, stack -> {
+        return new EnergyInventorySlot(energyContainer, worldSupplier, TransactionPredicate.withTransaction((stack, t) -> {
             //Allow extraction if something went horribly wrong, and we are not an energy container item or no longer have any energy left to give,
             // or we are no longer a valid conversion, this might happen after a reload for example
-            return !fillInsertCheck(stack) && getPotentialConversion(worldSupplier.get(), stack).isZero();
-        }, stack -> {
-            if (fillInsertCheck(stack)) {
+            return !fillInsertCheck(stack, t) && getPotentialConversion(worldSupplier.get(), stack).isZero();
+        }), TransactionPredicate.withTransaction((stack, t) -> {
+            if (fillInsertCheck(stack, t)) {
                 return true;
             }
             //Note: We recheck about this being empty and that it is still valid as the conversion list might have changed, such as after a reload
             // Unlike with the chemical conversions, we don't check if the type is "valid" as we only have one "type" of energy.
             return !getPotentialConversion(worldSupplier.get(), stack).isZero();
-        }, stack -> {
+        }), stack -> {
             //Note: we mark all energy handler items as valid and have a more restrictive insert check so that we allow full containers when they are done being filled
             // We also allow energy conversion of items that can be converted
             return EnergyCompatUtils.hasStrictEnergyHandler(stack) || !getPotentialConversion(worldSupplier.get(), stack).isZero();
@@ -62,7 +64,7 @@ public class EnergyInventorySlot extends BasicInventorySlot {
      */
     public static EnergyInventorySlot fill(IEnergyContainer energyContainer, @Nullable IContentsListener listener, int x, int y) {
         Objects.requireNonNull(energyContainer, "Energy container cannot be null");
-        return new EnergyInventorySlot(energyContainer, stack -> !fillInsertCheck(stack), EnergyInventorySlot::fillInsertCheck,
+        return new EnergyInventorySlot(energyContainer, TransactionPredicate.withTransaction((stack, t) -> !fillInsertCheck(stack, t)), TransactionPredicate.withTransaction(EnergyInventorySlot::fillInsertCheck),
               EnergyCompatUtils::hasStrictEnergyHandler, listener, x, y);
     }
 
@@ -73,35 +75,37 @@ public class EnergyInventorySlot extends BasicInventorySlot {
      */
     public static EnergyInventorySlot drain(IEnergyContainer energyContainer, @Nullable IContentsListener listener, int x, int y) {
         Objects.requireNonNull(energyContainer, "Energy container cannot be null");
-        Predicate<@NotNull ItemStack> insertPredicate = stack -> {
-            EnergyStorage itemEnergyStorage = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
-            if (itemEnergyStorage == null) {
+        TransactionPredicate<@NotNull ItemStack> insertPredicate = stack -> {
+            IStrictEnergyHandler itemEnergyHandler = EnergyCompatUtils.getStrictEnergyHandler(stack, ContainerItemContext.withConstant(stack));
+            if (itemEnergyHandler == null) {
                 return false;
             }
-            long storedEnergy = energyContainer.getEnergy();
-            if (storedEnergy == 0) {
+            FloatingLong storedEnergy = energyContainer.getEnergy();
+            if (storedEnergy.isZero()) {
                 //If the energy container is empty, accept the energy item as long as it is not full
-                if (itemEnergyStorage.getAmount() < itemEnergyStorage.getCapacity()) {
-                    //True if we have any space in this container
-                    return true;
+                for (int container = 0; container < itemEnergyHandler.getEnergyContainerCount(); container++) {
+                    if (!itemEnergyHandler.getNeededEnergy(container).isZero()) {
+                        //True if we have any space in this container
+                        return true;
+                    }
                 }
                 return false;
             }
             //Otherwise, if we can accept any energy that is currently stored in the container, then we allow inserting the item
             try(Transaction t= Transaction.isOpen() ? Transaction.openNested(Transaction.getCurrentUnsafe()) : Transaction.openOuter()) {
-                return itemEnergyStorage.insert(storedEnergy, t) > 0;
+                return itemEnergyHandler.insertEnergy(storedEnergy, t).smallerThan(storedEnergy);
             }
         };
         return new EnergyInventorySlot(energyContainer, insertPredicate.negate(), insertPredicate, EnergyCompatUtils::hasStrictEnergyHandler, listener, x, y);
     }
 
-    private static boolean fillInsertCheck(ItemStack stack) {
-        EnergyStorage itemEnergyStorage = ContainerItemContext.withConstant(stack).find(EnergyStorage.ITEM);
+    private static boolean fillInsertCheck(ItemStack stack, TransactionContext t2) {
+        IStrictEnergyHandler itemEnergyHandler = EnergyCompatUtils.getStrictEnergyHandler(stack, ContainerItemContext.withConstant(stack));
         //If we can extract any energy we are valid. Note: We can't just use FloatingLong.ONE as depending on conversion rates
         // that might be less than a single unit and thus can't be extracted
-        if (itemEnergyStorage != null) {
-            try(Transaction t= Transaction.isOpen() ? Transaction.openNested(Transaction.getCurrentUnsafe()) : Transaction.openOuter()) {
-                return itemEnergyStorage.extract(Long.MAX_VALUE, t) != 0;
+        if (itemEnergyHandler != null) {
+            try(Transaction t = Transaction.openNested(t2)) {
+                return !itemEnergyHandler.extractEnergy(FloatingLong.MAX_VALUE, t).isZero();
             }
         }
         return false;
@@ -110,13 +114,13 @@ public class EnergyInventorySlot extends BasicInventorySlot {
     private final Supplier<Level> worldSupplier;
     private final IEnergyContainer energyContainer;
 
-    private EnergyInventorySlot(IEnergyContainer energyContainer, Predicate<@NotNull ItemStack> canExtract, Predicate<@NotNull ItemStack> canInsert,
-          Predicate<@NotNull ItemStack> validator, @Nullable IContentsListener listener, int x, int y) {
+    private EnergyInventorySlot(IEnergyContainer energyContainer, TransactionPredicate<@NotNull ItemStack> canExtract, TransactionPredicate<@NotNull ItemStack> canInsert,
+                                TransactionPredicate<@NotNull ItemStack> validator, @Nullable IContentsListener listener, int x, int y) {
         this(energyContainer, () -> null, canExtract, canInsert, validator, listener, x, y);
     }
 
-    private EnergyInventorySlot(IEnergyContainer energyContainer, Supplier<Level> worldSupplier, Predicate<@NotNull ItemStack> canExtract,
-          Predicate<@NotNull ItemStack> canInsert, Predicate<@NotNull ItemStack> validator, @Nullable IContentsListener listener, int x, int y) {
+    private EnergyInventorySlot(IEnergyContainer energyContainer, Supplier<Level> worldSupplier, TransactionPredicate<@NotNull ItemStack> canExtract,
+                                TransactionPredicate<@NotNull ItemStack> canInsert, TransactionPredicate<@NotNull ItemStack> validator, @Nullable IContentsListener listener, int x, int y) {
         super(canExtract, canInsert, validator, listener, x, y);
         this.energyContainer = energyContainer;
         this.worldSupplier = worldSupplier;
@@ -128,7 +132,7 @@ public class EnergyInventorySlot extends BasicInventorySlot {
      * Fills the energy container from slot, allowing for the item to also be converted to energy if need be (example redstone -> energy)
      */
     public void fillContainerOrConvert() {
-        if (!isEmpty() && energyContainer.getNeeded() != 0) {
+        if (!isEmpty() && !energyContainer.getNeeded().isZero()) {
             //Fill the container from the item
             if (!fillContainerFromItem()) {
                 //If filling from item failed, try doing it by conversion
@@ -139,7 +143,7 @@ public class EnergyInventorySlot extends BasicInventorySlot {
                         FloatingLong output = foundRecipe.getOutput(itemInput);
                         //Note: We use manual as the automation type to bypass our container's rate limit insertion checks
                         try(Transaction t=Transaction.openOuter()) {
-                            if (!output.isZero() && energyContainer.insert(output.longValue(), t) == output.longValue()) {
+                            if (!output.isZero() && energyContainer.insert(output, t, AutomationType.MANUAL).equals(output)) {
                                 //If we can accept it all, then add it and decrease our input
                                 t.commit();
                                 int amountUsed = itemInput.getCount();
@@ -156,7 +160,7 @@ public class EnergyInventorySlot extends BasicInventorySlot {
      * Fills energy container from slot, does not try converting the item via any conversions conversion
      */
     public void fillContainer() {
-        if (!isEmpty() && energyContainer.getNeeded() != 0) {
+        if (!isEmpty() && !energyContainer.getNeeded().isZero()) {
             //Try filling from the container's item
             fillContainerFromItem();
         }
@@ -167,26 +171,38 @@ public class EnergyInventorySlot extends BasicInventorySlot {
      */
     private boolean fillContainerFromItem() {
         //TODO: Do we need to/want to add any special handling for if the handler is stacked? For example with how buckets are for fluids
-        EnergyStorage itemEnergyStorage = ContainerItemContext.ofSingleSlot(current).find(EnergyStorage.ITEM);
-        if (itemEnergyStorage != null) {
+        IStrictEnergyHandler itemEnergyHandler = EnergyCompatUtils.getStrictEnergyHandler(current.getStack(), ContainerItemContext.ofSingleSlot(current));
+        if (itemEnergyHandler != null) {
             boolean didTransfer = false;
-            long energyInItem = itemEnergyStorage.getAmount();
-            if (energyInItem != 0) {
-                //Simulate inserting energy from each container in the item into our container
-                try(Transaction t=Transaction.openOuter()) {
-                    long simulatedInsert = energyContainer.insert(energyInItem, t);
-                    if (simulatedInsert > 0) {
+            for (int container = 0; container < itemEnergyHandler.getEnergyContainerCount(); container++) {
+                FloatingLong energyInItem = itemEnergyHandler.getEnergy(container);
+                if (!energyInItem.isZero()) {
+                    //Simulate inserting energy from each container in the item into our container
+                    FloatingLong simulatedInsert;
+                    try(Transaction t=Transaction.openOuter()) {
+                        simulatedInsert = energyContainer.insert(energyInItem, t, AutomationType.INTERNAL);
+                    }
+                    if (!simulatedInsert.isZero()) {
                         //If we were simulated that we could actually insert any, then
                         // extract up to as much energy as we were able to accept from the item
-                        long extractedEnergy;
-                        try(Transaction t2=Transaction.openNested(t)) {
-                            extractedEnergy = itemEnergyStorage.extract(simulatedInsert, t2);
-                        }
-                        if (extractedEnergy != 0) {
-                            //If we were able to actually extract it from the item, then insert it into our energy container
+                        FloatingLong extractedEnergy;
+                        try(Transaction t=Transaction.openOuter()) {
+                            extractedEnergy = itemEnergyHandler.extractEnergy(container, simulatedInsert, t);
                             t.commit();
+                        }
+                        if (!extractedEnergy.isZero()) {
+                            //If we were able to actually extract it from the item, then insert it into our energy container
+                            try(Transaction t=Transaction.openOuter()) {
+                                MekanismUtils.logExpectedZero(energyContainer.insert(extractedEnergy, t, AutomationType.INTERNAL));
+                                t.commit();
+                            }
                             //and mark that we were able to transfer at least some of it
                             didTransfer = true;
+                            if (energyContainer.getNeeded().isZero()) {
+                                //If our energy container is full then exit early rather than continuing
+                                // to check about filling the container from the item
+                                break;
+                            }
                         }
                     }
                 }
@@ -205,24 +221,24 @@ public class EnergyInventorySlot extends BasicInventorySlot {
     public void drainContainer() {
         //TODO: Do we need to/want to add any special handling for if the handler is stacked? For example with how buckets are for fluids
         if (!isEmpty() && !energyContainer.isEmpty()) {
-            EnergyStorage itemEnergyStorage = ContainerItemContext.ofSingleSlot(current).find(EnergyStorage.ITEM);
-            if (itemEnergyStorage != null) {
-                long storedEnergy = energyContainer.getEnergy();
-                long simulatedInsert;
+            IStrictEnergyHandler itemEnergyHandler = EnergyCompatUtils.getStrictEnergyHandler(current.getStack(), ContainerItemContext.ofSingleSlot(current));
+            if (itemEnergyHandler != null) {
+                FloatingLong storedEnergy = energyContainer.getEnergy();
+                FloatingLong simulatedInsert;
                 try(Transaction t=Transaction.openOuter()) {
-                    simulatedInsert = itemEnergyStorage.insert(storedEnergy, t);
+                    simulatedInsert = itemEnergyHandler.insertEnergy(storedEnergy, t);
                 }
-                if (simulatedInsert > 0) {
+                if (!simulatedInsert.isZero()) {
                     //We are able to fit at least some energy from our container into the item
-                    long extractedEnergy;
+                    FloatingLong extractedEnergy;
                     try(Transaction t=Transaction.openOuter()) {
-                        extractedEnergy = energyContainer.extract(simulatedInsert, t);
+                        extractedEnergy = energyContainer.extract(simulatedInsert, t, AutomationType.INTERNAL);
                         t.commit();
                     }
-                    if (extractedEnergy != 0) {
+                    if (!extractedEnergy.isZero()) {
                         //If we were able to actually extract it from our energy container, then insert it into the item
                         try(Transaction t=Transaction.openOuter()) {
-                            MekanismUtils.logExpectedZero(extractedEnergy - itemEnergyStorage.insert(extractedEnergy, t));
+                            MekanismUtils.logExpectedZero(extractedEnergy.subtract(itemEnergyHandler.insertEnergy(extractedEnergy, t)));
                             t.commit();
                         }
                         onContentsChanged();

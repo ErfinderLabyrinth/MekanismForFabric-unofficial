@@ -1,7 +1,9 @@
 package mekanism.api.gear;
 
 import mekanism.api.annotations.NothingNullByDefault;
+import mekanism.api.energy.IEnergyContainer;
 import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.api.text.IHasTextComponent;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
@@ -10,9 +12,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
-
-import java.util.function.LongSupplier;
 
 /**
  * Interface that describes various methods that modules have.
@@ -100,14 +99,14 @@ public interface IModule<MODULE extends ICustomModule<MODULE>> {
      * @return Energy container or {@code null} if something failed.
      */
     @Nullable
-    EnergyStorage getEnergyContainer();
+    IEnergyContainer getEnergyContainer();
 
     /**
      * Helper to get the energy stored in {@link #getEnergyContainer()}.
      *
      * @return Energy stored, or {@link FloatingLong#ZERO} if the energy container is {@code null}.
      */
-    long getContainerEnergy();
+    FloatingLong getContainerEnergy();
 
     /**
      * Helper to check if there is at least a certain amount of energy stored in {@link #getEnergyContainer()}.
@@ -118,7 +117,7 @@ public interface IModule<MODULE extends ICustomModule<MODULE>> {
      *
      * @since 10.4.0
      */
-    boolean hasEnoughEnergy(LongSupplier energySupplier);
+    boolean hasEnoughEnergy(FloatingLongSupplier energySupplier);
 
     /**
      * Helper to check if there is at least a certain amount of energy stored in {@link #getEnergyContainer()}.
@@ -129,7 +128,7 @@ public interface IModule<MODULE extends ICustomModule<MODULE>> {
      *
      * @since 10.4.0
      */
-    boolean hasEnoughEnergy(long energy);
+    boolean hasEnoughEnergy(FloatingLong energy);
 
     /**
      * Helper to check if the item this module is installed on can provide the given amount of energy.
@@ -141,7 +140,7 @@ public interface IModule<MODULE extends ICustomModule<MODULE>> {
      *
      * @implNote By default, this method checks players in creative as well.
      */
-    boolean canUseEnergy(LivingEntity wearer, long energy);
+    boolean canUseEnergy(LivingEntity wearer, FloatingLong energy);
 
     /**
      * Helper to check if the item this module is installed on can provide the given amount of energy. If {@code checkCreative} is {@code false} this method will return
@@ -153,7 +152,7 @@ public interface IModule<MODULE extends ICustomModule<MODULE>> {
      *
      * @return {@code true} if the energy can be used/provided.
      */
-    boolean canUseEnergy(LivingEntity wearer, long energy, boolean ignoreCreative);
+    boolean canUseEnergy(LivingEntity wearer, FloatingLong energy, boolean ignoreCreative);
 
     /**
      * Helper to check if the item this module is installed on can provide the given amount of energy. If the {@code energyContainer} is null this will return
@@ -168,7 +167,7 @@ public interface IModule<MODULE extends ICustomModule<MODULE>> {
      *
      * @apiNote This method is mostly for use in not having to look up the energy container multiple times.
      */
-    boolean canUseEnergy(LivingEntity wearer, @Nullable EnergyStorage energyContainer, long energy, boolean ignoreCreative);
+    boolean canUseEnergy(LivingEntity wearer, @Nullable IEnergyContainer energyContainer, FloatingLong energy, boolean ignoreCreative);
 
     /**
      * Helper to use energy from the item this module is installed on.
@@ -180,7 +179,7 @@ public interface IModule<MODULE extends ICustomModule<MODULE>> {
      *
      * @implNote By default, this method does not use any energy from players that are in creative.
      */
-    long useEnergy(LivingEntity wearer, long energy);
+    FloatingLong useEnergy(LivingEntity wearer, FloatingLong energy);
 
     /**
      * Helper to use energy from the item this module is installed on. If {@code checkCreative} is {@code false} this method will return {@link FloatingLong#ZERO} for
@@ -192,7 +191,7 @@ public interface IModule<MODULE extends ICustomModule<MODULE>> {
      *
      * @return Actual amount of energy used.
      */
-    long useEnergy(LivingEntity wearer, long energy, boolean freeCreative);
+    FloatingLong useEnergy(LivingEntity wearer, FloatingLong energy, boolean freeCreative);
 
     /**
      * Helper to use energy from the given energy container. If the {@code energyContainer} is null this will return {@link FloatingLong#ZERO}. If {@code checkCreative}
@@ -207,5 +206,5 @@ public interface IModule<MODULE extends ICustomModule<MODULE>> {
      *
      * @apiNote This method is mostly for use in not having to look up the energy container multiple times.
      */
-    long useEnergy(LivingEntity wearer, @Nullable EnergyStorage energyContainer, long energy, boolean freeCreative);
+    FloatingLong useEnergy(LivingEntity wearer, @Nullable IEnergyContainer energyContainer, FloatingLong energy, boolean freeCreative);
 }

@@ -7,6 +7,8 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import it.unimi.dsi.fastutil.objects.*;
 import mekanism.api.*;
 import mekanism.api.inventory.IInventorySlot;
+import mekanism.api.math.FloatingLong;
+import mekanism.api.math.FloatingLongSupplier;
 import mekanism.common.CommonWorldTickHandler;
 import mekanism.common.base.MekFakePlayer;
 import mekanism.common.capabilities.energy.MinerEnergyContainer;
@@ -59,7 +61,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -217,9 +218,9 @@ public class TileEntityDigitalMiner extends TileEntityMekanism implements ISusta
 
         //Note: If we have any overflow don't function or use any energy until the overflow has been dealt with
         if (!hasOverflow && MekanismUtils.canFunction(this) && running && searcher.state == State.FINISHED && !oresToMine.isEmpty()) {
-            long energyPerTick = energyContainer.getEnergyPerTick();
+            FloatingLong energyPerTick = energyContainer.getEnergyPerTick();
             try(Transaction t = Transaction.openOuter()) {
-                if (energyContainer.extract(energyPerTick, t) == energyPerTick) {
+                if (energyContainer.extract(energyPerTick, t, AutomationType.INTERNAL).equals(energyPerTick)) {
                     setActive(true);
                     if (delay > 0) {
                         delay--;
@@ -1244,8 +1245,8 @@ public class TileEntityDigitalMiner extends TileEntityMekanism implements ISusta
 
     //Methods relating to IComputerTile
     @ComputerMethod(methodDescription = ComputerConstants.DESCRIPTION_GET_ENERGY_USAGE)
-    long getEnergyUsage() {
-        return getActive() ? energyContainer.getEnergyPerTick() : 0;
+    FloatingLong getEnergyUsage() {
+        return getActive() ? energyContainer.getEnergyPerTick() : FloatingLong.ZERO;
     }
 
     @ComputerMethod(methodDescription = "Get the size of the Miner's internal inventory")

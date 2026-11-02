@@ -15,12 +15,7 @@ public class EnergyConversionHelper implements IEnergyConversionHelper {
     }
 
     @Override
-    public IEnergyConversion feConversion() {
-        return EnergyUnit.FORGE_ENERGY;
-    }
-
-    @Override
-    public IEnergyConversion euConversion() {
-        return EnergyUnit.ELECTRICAL_UNITS;
+    public IEnergyConversion techRebornConversion() {
+        return EnergyUnit.TECH_REBORN_ENERGY;
     }
 }

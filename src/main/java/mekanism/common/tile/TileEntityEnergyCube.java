@@ -61,7 +61,7 @@ public class TileEntityEnergyCube extends TileEntityConfigurableMachine {
         configComponent = new TileComponentConfig(this, TransmissionType.ENERGY, TransmissionType.ITEM);
         configComponent.setupIOConfig(TransmissionType.ITEM, chargeSlot, dischargeSlot, RelativeSide.FRONT, true).setCanEject(false);
         configComponent.setupIOConfig(TransmissionType.ENERGY, energyContainer, RelativeSide.FRONT).setEjecting(true);
-        ejectorComponent = new TileComponentEjector(this, () -> tier.getOutput(), () -> MekanismConfig.COMMON.general.fluidAutoEjectRate);
+        ejectorComponent = new TileComponentEjector(this, () -> tier.getOutput());
         ejectorComponent.setOutputData(configComponent, TransmissionType.ENERGY).setCanEject(type -> MekanismUtils.canFunction(this));
     }
 
@@ -122,7 +122,7 @@ public class TileEntityEnergyCube extends TileEntityConfigurableMachine {
             redstone = data.redstone;
             setControlType(data.controlType);
             try (Transaction t = Transaction.openOuter()) {
-                getEnergyContainer().setEnergy(data.energyContainer.getEnergy(), t);
+                getEnergyContainer().setEnergy(data.energyContainer.getEnergy());
                 t.commit();
             }
             chargeSlot.setStack(data.chargeSlot.getStack());

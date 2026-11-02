@@ -1,5 +1,6 @@
 package mekanism.api.text;
 
+import mekanism.api.math.FloatingLong;
 import mekanism.api.security.ISecurityUtils;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.ApiStatus.Internal;
@@ -15,7 +16,7 @@ public interface ITooltipHelper {
 
     ITooltipHelper INSTANCE = ServiceLoader.load(ITooltipHelper.class, ITooltipHelper.class.getClassLoader()).findFirst().orElseThrow(() -> new IllegalStateException("No valid ServiceImpl for ITooltipHelper found"));
 
-    Component getEnergyPerMBDisplayShort(long energy);
+    Component getEnergyPerMBDisplayShort(FloatingLong energy);
 
     Component getRadioactivityDisplayShort(double radioactivity);
 

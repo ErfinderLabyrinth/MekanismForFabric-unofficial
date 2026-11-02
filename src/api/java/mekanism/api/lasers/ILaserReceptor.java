@@ -1,5 +1,7 @@
 package mekanism.api.lasers;
 
+import mekanism.api.math.FloatingLong;
+
 /**
  * Expose this as a capability on your TileEntity to handle what happens when a laser hits it.
  */
@@ -11,7 +13,7 @@ public interface ILaserReceptor {
      *
      * @param energy Energy received.
      */
-    void receiveLaserEnergy(long energy);
+    void receiveLaserEnergy(FloatingLong energy);
 
     /**
      * Checks if a laser can break this receptor.

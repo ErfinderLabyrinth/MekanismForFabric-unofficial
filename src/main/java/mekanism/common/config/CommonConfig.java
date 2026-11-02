@@ -7,7 +7,7 @@ import mekanism.common.util.UnitDisplayUtils.TemperatureUnit;
 @Config(name = "common")
 public class CommonConfig extends BaseMekanismConfig {
 
-    public EnergyUnit energyUnit = EnergyUnit.FORGE_ENERGY;
+    public EnergyUnit energyUnit = EnergyUnit.TECH_REBORN_ENERGY;
     public TemperatureUnit tempUnit = TemperatureUnit.KELVIN;
     public boolean enableDecayTimers = true;
 

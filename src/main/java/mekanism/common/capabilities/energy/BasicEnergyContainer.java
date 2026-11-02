@@ -18,29 +18,29 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 @NothingNullByDefault
-public class BasicEnergyContainer extends SnapshotParticipant<Long> implements IEnergyContainer {
+public class BasicEnergyContainer extends SnapshotParticipant<FloatingLong> implements IEnergyContainer {
     public static final Predicate<@NotNull AutomationType> alwaysTrue = ConstantPredicates.alwaysTrue();
     public static final Predicate<@NotNull AutomationType> alwaysFalse = ConstantPredicates.alwaysFalse();
     public static final Predicate<@NotNull AutomationType> internalOnly = automationType -> automationType == AutomationType.INTERNAL;
     public static final Predicate<@NotNull AutomationType> manualOnly = automationType -> automationType == AutomationType.MANUAL;
     public static final Predicate<@NotNull AutomationType> notExternal = automationType -> automationType != AutomationType.EXTERNAL;
 
-    public static BasicEnergyContainer create(long maxEnergy, @Nullable IContentsListener listener) {
+    public static BasicEnergyContainer create(FloatingLong maxEnergy, @Nullable IContentsListener listener) {
         //Objects.requireNonNull(maxEnergy, "Max energy cannot be null");
         return new BasicEnergyContainer(maxEnergy, alwaysTrue, alwaysTrue, listener);
     }
 
-    public static BasicEnergyContainer input(long maxEnergy, @Nullable IContentsListener listener) {
+    public static BasicEnergyContainer input(FloatingLong maxEnergy, @Nullable IContentsListener listener) {
         //Objects.requireNonNull(maxEnergy, "Max energy cannot be null");
         return new BasicEnergyContainer(maxEnergy, notExternal, alwaysTrue, listener);
     }
 
-    public static BasicEnergyContainer output(long maxEnergy, @Nullable IContentsListener listener) {
+    public static BasicEnergyContainer output(FloatingLong maxEnergy, @Nullable IContentsListener listener) {
         //Objects.requireNonNull(maxEnergy, "Max energy cannot be null");
         return new BasicEnergyContainer(maxEnergy, alwaysTrue, internalOnly, listener);
     }
 
-    public static BasicEnergyContainer create(long maxEnergy, Predicate<@NotNull AutomationType> canExtract, Predicate<@NotNull AutomationType> canInsert,
+    public static BasicEnergyContainer create(FloatingLong maxEnergy, Predicate<@NotNull AutomationType> canExtract, Predicate<@NotNull AutomationType> canInsert,
           @Nullable IContentsListener listener) {
         //Objects.requireNonNull(maxEnergy, "Max energy cannot be null");
         Objects.requireNonNull(canExtract, "Extraction validity check cannot be null");
@@ -48,14 +48,14 @@ public class BasicEnergyContainer extends SnapshotParticipant<Long> implements I
         return new BasicEnergyContainer(maxEnergy, canExtract, canInsert, listener);
     }
 
-    private long stored = 0;
+    private FloatingLong stored = FloatingLong.ZERO;
     protected final Predicate<@NotNull AutomationType> canExtract;
     protected final Predicate<@NotNull AutomationType> canInsert;
-    private final long maxEnergy;
+    private final FloatingLong maxEnergy;
     @Nullable
     private final IContentsListener listener;
 
-    protected BasicEnergyContainer(long maxEnergy, Predicate<@NotNull AutomationType> canExtract, Predicate<@NotNull AutomationType> canInsert,
+    protected BasicEnergyContainer(FloatingLong maxEnergy, Predicate<@NotNull AutomationType> canExtract, Predicate<@NotNull AutomationType> canInsert,
           @Nullable IContentsListener listener) {
         this.maxEnergy = maxEnergy;
         this.canExtract = canExtract;
@@ -71,22 +71,15 @@ public class BasicEnergyContainer extends SnapshotParticipant<Long> implements I
     }
 
     @Override
-    public long getEnergy() {
+    public FloatingLong getEnergy() {
         return stored;
     }
 
     @Override
-    public void setEnergy(long energy, TransactionContext t) {
-        if (stored != energy) {
-            updateSnapshots(t);
-            stored = energy;
-        }
-    }
-
-    @Override
-    public void setEnergy(long energy) {
-        if (stored != energy) {
-            stored = energy;
+    public void setEnergy(FloatingLong energy) {
+        if (!stored.equals(energy)) {
+            stored = energy.copy();
+            onContentsChanged();
         }
     }
 
@@ -100,45 +93,41 @@ public class BasicEnergyContainer extends SnapshotParticipant<Long> implements I
      * @implNote By default, this returns {@link FloatingLong#MAX_VALUE} to not actually limit the container's rate. By default, this is also ignored for direct setting
      * of the stack/stack size
      */
-    protected long getRate(@Nullable AutomationType automationType) {
+    protected FloatingLong getRate(@Nullable AutomationType automationType) {
         //TODO: Decide if we want to split this into a rate for inserting and a rate for extracting.
-        return Long.MAX_VALUE;
+        return FloatingLong.MAX_VALUE;
     }
 
     @Override
-    public long insert(long amount, TransactionContext t) {
-        return insert(amount, t, AutomationType.EXTERNAL);
-    }
-
-    public long insert(long amount, TransactionContext t, AutomationType automationType) {
-        if (amount == 0 || !canInsert.test(automationType)) {
-            return 0;
+    public FloatingLong insert(FloatingLong amount, TransactionContext t, AutomationType automationType) {
+        if (amount.isZero() || !canInsert.test(automationType)) {
+            return FloatingLong.ZERO;
         }
-        long needed = Long.min(getRate(null), getNeeded());
-        if (needed == 0) {
+        FloatingLong needed = getRate(automationType).min(getNeeded());
+        if (needed.isZero()) {
             //Fail if we are a full container or our rate is zero
-            return 0;
+            return FloatingLong.ZERO;
         }
-        long toAdd = Long.min(amount, needed);
-        if (toAdd != 0) {
+        FloatingLong toAdd = amount.min(needed);
+        if (!toAdd.isZero()) {
             updateSnapshots(t);
             //If we want to actually insert the energy, then update the current energy
             // Note: this also will mark that the contents changed
-            stored += toAdd;
+            stored = stored.plusEqual(toAdd);
         }
         return toAdd;
     }
 
     @Override
-    public long extract(long amount, TransactionContext t) {
-        if (isEmpty() || amount == 0 || !canExtract.test(null)) {
-            return 0;
+    public FloatingLong extract(FloatingLong amount, TransactionContext t, AutomationType automationType) {
+        if (isEmpty() || amount.isZero() || !canExtract.test(automationType)) {
+            return FloatingLong.ZERO;
         }
-        long ret = Long.min(Long.min(getRate(null), getEnergy()), amount);
-        if (ret != 0) {
+        FloatingLong ret = getRate(automationType).min(getEnergy()).min(amount).copy();
+        if (!ret.isZero()) {
             updateSnapshots(t);
             //Note: this also will mark that the contents changed
-            stored -= ret;
+            stored = stored.minusEqual(ret);
         }
         return ret;
     }
@@ -150,11 +139,11 @@ public class BasicEnergyContainer extends SnapshotParticipant<Long> implements I
      */
     @Override
     public boolean isEmpty() {
-        return stored == 0;
+        return stored.isZero();
     }
 
     @Override
-    public long getMaxEnergy() {
+    public FloatingLong getMaxEnergy() {
         return maxEnergy;
     }
 
@@ -167,23 +156,23 @@ public class BasicEnergyContainer extends SnapshotParticipant<Long> implements I
     public CompoundTag serializeNBT() {
         CompoundTag nbt = new CompoundTag();
         if (!isEmpty()) {
-            nbt.putLong(NBTConstants.STORED, stored);
+            nbt.putString(NBTConstants.STORED, stored.toString());
         }
         return nbt;
     }
 
     @Override
     public void deserializeNBT(CompoundTag nbt) {
-        NBTUtils.setLongIfPresent(nbt, NBTConstants.STORED, this::setEnergy);
+        NBTUtils.setFloatingLongIfPresent(nbt, NBTConstants.STORED, this::setEnergy);
     }
 
     @Override
-    protected Long createSnapshot() {
-        return stored;
+    protected FloatingLong createSnapshot() {
+        return stored.copy();
     }
 
     @Override
-    protected void readSnapshot(Long snapshot) {
+    protected void readSnapshot(FloatingLong snapshot) {
         stored = snapshot;
     }
 

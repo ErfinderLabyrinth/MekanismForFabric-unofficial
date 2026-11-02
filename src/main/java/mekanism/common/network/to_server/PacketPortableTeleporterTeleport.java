@@ -1,7 +1,10 @@
 package mekanism.common.network.to_server;
 
+import mekanism.api.AutomationType;
 import mekanism.api.Coord4D;
 import mekanism.api.MekanismAPI;
+import mekanism.api.energy.IEnergyContainer;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.Mekanism;
 import mekanism.common.content.teleporter.TeleporterFrequency;
 import mekanism.common.item.ItemPortableTeleporter;
@@ -10,6 +13,7 @@ import mekanism.common.lib.frequency.FrequencyType;
 import mekanism.common.network.IMekanismPacket;
 import mekanism.common.network.to_client.PacketPortalFX;
 import mekanism.common.tile.TileEntityTeleporter;
+import mekanism.common.util.StorageUtils;
 import mekanism.common.util.WorldUtils;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.fabric.api.networking.v1.PacketType;
@@ -25,7 +29,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import team.reborn.energy.api.EnergyStorage;
 
 public class PacketPortableTeleporterTeleport implements IMekanismPacket {
     public static final PacketType<PacketPortableTeleporterTeleport> TYPE = PacketType.create(new ResourceLocation(MekanismAPI.MEKANISM_MODID, "portable_teleporter_teleport"), PacketPortableTeleporterTeleport::decode);
@@ -56,10 +59,10 @@ public class PacketPortableTeleporterTeleport implements IMekanismPacket {
                 TileEntityTeleporter teleporter = WorldUtils.getTileEntity(TileEntityTeleporter.class, teleWorld, coords.getPos());
                 if (teleporter != null) {
                     if (!player.isCreative()) {
-                        long energyCost = TileEntityTeleporter.calculateEnergyCost(player, teleWorld, coords);
-                        EnergyStorage energyStorage = ContainerItemContext.forPlayerInteraction(player, currentHand).find(EnergyStorage.ITEM);
+                        FloatingLong energyCost = TileEntityTeleporter.calculateEnergyCost(player, teleWorld, coords);
+                        IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, ContainerItemContext.forPlayerInteraction(player, currentHand), 0);
                         try(Transaction t=Transaction.openOuter()) {
-                            if (energyStorage == null || energyStorage.extract(energyCost, t) < energyCost) {
+                            if (energyContainer == null || energyContainer.extract(energyCost, t, AutomationType.MANUAL).smallerThan(energyCost)) {
                                 return;
                             }
                             t.commit();

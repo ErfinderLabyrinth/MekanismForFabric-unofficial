@@ -10,6 +10,42 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 @NothingNullByDefault
 //@AutoRegisterCapability //TODO
 public interface IStrictEnergyHandler {
+    IStrictEnergyHandler EMPTY = new IStrictEnergyHandler() {
+        @Override
+        public int getEnergyContainerCount() {
+            return 0;
+        }
+
+        @Override
+        public FloatingLong getEnergy(int container) {
+            return FloatingLong.ZERO;
+        }
+
+        @Override
+        public FloatingLong getMaxEnergy(int container) {
+            return FloatingLong.ZERO;
+        }
+
+        @Override
+        public FloatingLong getNeededEnergy(int container) {
+            return FloatingLong.ZERO;
+        }
+
+        @Override
+        public void setEnergy(int container, FloatingLong energy) {
+
+        }
+
+        @Override
+        public FloatingLong insertEnergy(int container, FloatingLong amount, TransactionContext t) {
+            return FloatingLong.ZERO;
+        }
+
+        @Override
+        public FloatingLong extractEnergy(int container, FloatingLong amount, TransactionContext t) {
+            return FloatingLong.ZERO;
+        }
+    };
 
     /**
      * Returns the number of energy storage units ("containers") available
@@ -44,16 +80,7 @@ public interface IStrictEnergyHandler {
      *
      * @throws RuntimeException if the handler is called in a way that the handler was not expecting. Such as if it was not expecting this to be called at all.
      **/
-    void setEnergy(int container, long energy, TransactionContext t);
-
-    default void setEnergy(int container, long energy, Action action) {
-        try(Transaction t = Transaction.openOuter()) {
-            setEnergy(container, energy, t);
-            if(action.execute()) {
-                t.commit();
-            }
-        }
-    }
+    void setEnergy(int container, FloatingLong energy);
 
     /**
      * Retrieves the maximum amount of energy that can be stored in a given container.
@@ -103,7 +130,7 @@ public interface IStrictEnergyHandler {
      * @param amount    Energy to insert. This must not be modified by the container.
      * @param action    The action to perform, either {@link Action#EXECUTE} or {@link Action#SIMULATE}
      *
-     * @return The remaining energy that was not inserted (if the entire amount is accepted, then return {@link FloatingLong#ZERO}). The returned {@link FloatingLong} can
+     * @return The energy that was inserted. The returned {@link FloatingLong} can
      * be safely modified afterwards.
      */
     FloatingLong insertEnergy(int container, FloatingLong amount, TransactionContext t);

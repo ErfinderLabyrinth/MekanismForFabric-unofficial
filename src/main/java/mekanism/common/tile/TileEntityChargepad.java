@@ -1,8 +1,12 @@
 package mekanism.common.tile;
 
+import mekanism.api.AutomationType;
 import mekanism.api.IContentsListener;
 import mekanism.api.RelativeSide;
+import mekanism.api.energy.IStrictEnergyHandler;
+import mekanism.api.math.FloatingLong;
 import mekanism.common.Mekanism;
+import mekanism.common.capabilities.Capabilities;
 import mekanism.common.capabilities.energy.MachineEnergyContainer;
 import mekanism.common.capabilities.holder.energy.EnergyContainerHelper;
 import mekanism.common.capabilities.holder.energy.IEnergyContainerHolder;
@@ -27,7 +31,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -63,7 +66,7 @@ public class TileEntityChargepad extends TileEntityMekanism {
                 //If we run out of energy, stop checking the remaining entities
                 break;
             } else if (entity instanceof EntityRobit robit) {
-                provideEnergy(robit.getEnergyContainer());
+                provideEnergy(robit);
             } else if (entity instanceof Player player) {
                 Inventory inventory = player.getInventory();
                 //Optional<IItemHandler> itemHandlerCap = entity.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve();
@@ -82,7 +85,7 @@ public class TileEntityChargepad extends TileEntityMekanism {
         //Ensure that we have an item handler capability, because if for example the player is dead we will not
         PlayerInventoryStorage storage = PlayerInventoryStorage.of(inventory);
         for (SingleSlotStorage<ItemVariant> slot:storage.getSlots()) {
-            EnergyStorage energyStorage = ContainerItemContext.ofPlayerSlot(inventory.player, slot).find(EnergyStorage.ITEM);
+            IStrictEnergyHandler energyStorage = ContainerItemContext.ofPlayerSlot(inventory.player, slot).find(Capabilities.STRICT_ENERGY_ITEM);
             if (!slot.isResourceBlank() && slot.getAmount() != 0 && provideEnergy(energyStorage)) {
                 //Only allow charging one item per player each check
                 return true;
@@ -91,26 +94,26 @@ public class TileEntityChargepad extends TileEntityMekanism {
         return false;
     }
 
-    private boolean provideEnergy(@Nullable EnergyStorage energyHandler) {
+    private boolean provideEnergy(@Nullable IStrictEnergyHandler energyHandler) {
         if (energyHandler == null) {
             return false;
         }
-        long energyToGive = energyContainer.getEnergyPerTick();
-        long simulatedRemainder;
+        FloatingLong energyToGive = energyContainer.getEnergyPerTick();
+        FloatingLong simulatedInserted;
         try(Transaction t=Transaction.openOuter()) {
-            simulatedRemainder = energyHandler.insert(energyToGive, t);
+            simulatedInserted = energyHandler.insertEnergy(energyToGive, t);
         }
-        if (simulatedRemainder < energyToGive) {
+        if (!simulatedInserted.isZero()) {
             //We are able to fit at least some energy from our container into the item
-            long extractedEnergy;
+            FloatingLong extractedEnergy;
             try(Transaction t=Transaction.openOuter()) {
-                extractedEnergy = energyContainer.extract(energyToGive - simulatedRemainder, t);
+                extractedEnergy = energyContainer.extract(simulatedInserted, t, AutomationType.INTERNAL);
                 t.commit();
             }
-            if (extractedEnergy != 0) {
+            if (extractedEnergy.isZero()) {
                 //If we were able to actually extract it from our energy container, then insert it into the item
                 try(Transaction t=Transaction.openOuter()) {
-                    MekanismUtils.logExpectedZero(energyHandler.insert(extractedEnergy, t));
+                    MekanismUtils.logExpectedZero(energyHandler.insertEnergy(extractedEnergy, t));
                     t.commit();
                 }
                 return true;
